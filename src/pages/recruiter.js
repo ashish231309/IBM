@@ -43,8 +43,8 @@ export function recruiterHome(m, ctx) {
     <div class="chips">${list.map((x) => `<span class="chip ${kind === 'must' ? 'must' : 'nice'}">${esc(x)}<button class="x" data-action="removeSkill" data-kind="${kind}" data-skill="${esc(x)}" aria-label="Remove ${esc(x)}">×</button></span>`).join('') || '<span class="hint">None yet</span>'}</div>
     <div class="row gap"><input id="add-${kind}" placeholder="Add a ${kind === 'must' ? 'must-have' : 'nice-to-have'}" aria-label="Add a ${kind === 'must' ? 'must-have' : 'nice-to-have'} skill"><button class="btn small" data-action="addSkill" data-kind="${kind}">Add</button></div>`;
 
-  const jobCard = `<section class="card stack" aria-labelledby="job-h">
-    <h2 id="job-h">Job</h2>
+  const jobCard = `<section class="step" aria-labelledby="job-h">
+    <div class="step-title"><span class="step-num">1</span><h2 id="job-h">Describe the job</h2></div>
     <label>Job title<input id="job-title" value="${esc(job?.title || '')}" placeholder="e.g. Senior Recruiter"></label>
     <label>Job description<textarea id="job-text" rows="7" placeholder="Paste the job description here">${esc(job?.text || '')}</textarea></label>
     <div><button class="btn primary" data-action="analyseJob">Analyse job</button></div>
@@ -53,14 +53,14 @@ export function recruiterHome(m, ctx) {
       : '<p class="hint">Paste a job description and analyse it. You can then edit the must-haves and nice-to-haves.</p>'}
   </section>`;
 
-  const uploadCard = `<section class="card lime stack" aria-labelledby="up-h">
-    <h2 id="up-h">Resumes</h2>
-    <label class="drop"><input class="sr" type="file" multiple accept=".txt,.pdf,.docx" data-change="upload"><span class="drop-title">Choose resumes</span><small>TXT, PDF or DOCX. Up to 100 files at once. Scoring happens on this device.</small></label>
-    <p>${s.candidates.length} resume${s.candidates.length === 1 ? '' : 's'} loaded.</p>
+  const uploadCard = `<section class="step" aria-labelledby="up-h">
+    <div class="step-title"><span class="step-num">2</span><h2 id="up-h">Add resumes</h2></div>
+    <label class="drop"><input class="sr" type="file" multiple accept=".txt,.pdf,.docx" data-change="upload"><span class="btn small">Choose resume files</span><small>TXT, PDF or DOCX, up to 100 at once. Scoring happens on this device.</small></label>
+    <p class="hint">${s.candidates.length} resume${s.candidates.length === 1 ? '' : 's'} loaded.</p>
     ${s.candidates.length ? '<div><button class="btn small danger" data-action="clearCandidates">Remove all resumes</button></div>' : ''}
   </section>`;
 
-  const customise = ui.customise ? `<section class="card stack" aria-labelledby="cu-h">
+  const customise = ui.customise ? `<section class="step" aria-labelledby="cu-h">
     <div class="row between"><h2 id="cu-h">Customise scoring</h2><button class="btn small" data-action="toggleCustomise">Close</button></div>
     <p class="hint">Weights are relative. Each component is 0 to 100, and the fit score is their weighted average.</p>
     <div class="weights">${[['skill', 'Skills'], ['keyword', 'Wording'], ['experience', 'Experience'], ['education', 'Education']].map(([k, l]) => `
@@ -83,15 +83,15 @@ export function recruiterHome(m, ctx) {
   }).join('');
 
   let body;
-  if (!job) body = '<p class="empty">Start by analysing a job on the left.</p>';
-  else if (!s.candidates.length) body = '<p class="empty">Upload resumes on the left to see the ranking.</p>';
+  if (!job) body = '<div class="empty"><h2>Ranking appears here</h2><p>Start with step 1: paste a job description and analyse it.</p></div>';
+  else if (!s.candidates.length) body = '<div class="empty"><h2>No resumes yet</h2><p>Add resumes in step 2. Each one gets a fit score, with the reasons behind it.</p></div>';
   else if (!res) body = '<p class="empty" role="status">Scoring on this device…</p>';
-  else if (!shown.length) body = '<p class="empty">No resumes match these filters.</p>';
+  else if (!shown.length) body = '<div class="empty"><h2>Nothing matches these filters</h2><p>Lower the minimum score or clear the skill search.</p></div>';
   else body = `<div class="table-wrap"><table class="rank"><caption class="sr">Ranking, highest fit first</caption>
       <thead><tr><th scope="col">Select</th><th scope="col">Candidate</th><th scope="col">Fit</th><th scope="col">Must-haves met</th><th scope="col">Top matches</th><th scope="col"><span class="sr">Open</span></th></tr></thead>
       <tbody>${rows}</tbody></table></div>`;
 
-  const bias = ui.bias ? `<section class="card stack" aria-live="polite">
+  const bias = ui.bias ? `<section class="step" aria-live="polite">
     <h2>Bias check</h2>
     <p>We added name, pronoun and college changes to ${ui.bias.pairs} resume pairs. The largest score change was ${ui.bias.maxDelta} points (average ${ui.bias.meanDelta}). ${ui.bias.passed ? 'That is within the 2-point target.' : 'That is above the 2-point target. Review the skill rules and the job wording.'}</p>
     <p class="hint">Names, pronouns and college names are not used by the scoring. This check confirms that.</p></section>` : '';
@@ -106,14 +106,14 @@ export function recruiterHome(m, ctx) {
     </div>
     ${customise}
     <div class="grid-main">
-      <div class="stack">${jobCard}${uploadCard}</div>
+      <div class="stack inputs">${jobCard}${uploadCard}</div>
       <div class="stack">
         <div class="kpis">
-          <div class="kpi card"><span>Average fit</span><strong>${avg ?? '–'}</strong><small>out of 100</small></div>
-          <div class="kpi card lime"><span>Strong matches</span><strong>${strong}</strong><small>score 70 or more</small></div>
-          <div class="kpi card coral"><span>Needs review</span><strong>${review}</strong><small>score under 50</small></div>
+          <div class="kpi"><span>Average fit</span><strong>${avg ?? '–'}</strong><small>out of 100</small></div>
+          <div class="kpi"><span>Strong matches</span><strong>${strong}</strong><small>score 70 or more</small></div>
+          <div class="kpi"><span>Needs review</span><strong>${review}</strong><small>score under 50</small></div>
         </div>
-        <section class="card stack" aria-label="Ranking">
+        <section class="results" aria-label="Ranking">
           <div class="toolbar">
             <label>Minimum score <output>${ui.minScore}</output><input type="range" min="0" max="100" value="${ui.minScore}" data-change="minScore"></label>
             <label class="check"><input type="checkbox" data-change="mustOnly" ${ui.mustOnly ? 'checked' : ''}> Must-haves met only</label>
@@ -123,7 +123,7 @@ export function recruiterHome(m, ctx) {
             <button class="btn small" data-action="exportCsv" ${res && res.length ? '' : 'disabled'}>Export CSV</button>
             <button class="btn small" data-action="exportJson" ${res && res.length ? '' : 'disabled'}>Export JSON</button>
             <button class="btn small" data-action="biasCheck" ${res && res.length ? '' : 'disabled'}>Run bias check</button>
-            <a class="btn small" href="#/recruiter/compare" ${ui.selected.size >= 2 ? '' : 'aria-disabled="true" tabindex="-1" style="opacity:.5"'}>Compare selected (${ui.selected.size})</a>
+            <a class="btn small" href="#/recruiter/compare" ${ui.selected.size >= 2 ? '' : 'aria-disabled="true" tabindex="-1"'}>Compare selected (${ui.selected.size})</a>
           </div>
           ${body}
         </section>

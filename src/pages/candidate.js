@@ -58,9 +58,9 @@ export function candidateHome(m, ctx) {
       </div>
       <div class="stack">
         <div class="kpis">
-          <div class="kpi card lime"><span>ATS readiness</span><strong>${ats ? ats.score : '–'}</strong><small>out of 100</small></div>
-          <div class="kpi card"><span>Job match</span><strong>${mt ? mt.match : '–'}</strong><small>${jobA ? 'out of 100' : 'add a job to see this'}</small></div>
-          <div class="kpi card coral"><span>Tailoring</span><strong>${mt && mt.tailoring !== null ? mt.tailoring : '–'}</strong><small>requirements covered</small></div>
+          <div class="kpi"><span>ATS readiness</span><strong>${ats ? ats.score : '–'}</strong><small>out of 100</small></div>
+          <div class="kpi"><span>Job match</span><strong>${mt ? mt.match : '–'}</strong><small>${jobA ? 'out of 100' : 'add a job to see this'}</small></div>
+          <div class="kpi"><span>Tailoring</span><strong>${mt && mt.tailoring !== null ? mt.tailoring : '–'}</strong><small>requirements covered</small></div>
         </div>
         <section class="card stack" aria-labelledby="ats-h"><h2 id="ats-h">ATS readiness checks</h2>${checks}
           <p class="hint">ATS readiness shows how cleanly a resume can be read. It does not predict any one company's screening.</p></section>
