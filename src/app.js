@@ -133,6 +133,8 @@ changes.gateLock = (el) => {
   if (err) err.textContent = '';
 };
 
+let lastPath = null;
+
 export function render() {
   const app = document.getElementById('app');
   const st = S.status.value;
@@ -145,6 +147,10 @@ export function render() {
   const current = path.startsWith('/settings') ? 'settings' : path.startsWith('/privacy') ? 'privacy' : '';
   const body = page(m, { ui, S: S.get(), rankings });
   const top = path === '/' ? '' : header(current);
+  // Entrance animation only when the page changes; re-renders of the same page stay still.
+  const changed = path !== lastPath;
+  lastPath = path;
+  app.className = changed ? 'page-enter' : '';
   app.innerHTML = `${top}<main id="main" tabindex="-1">${body}</main>`;
   // Ask about the passphrase once, after the role is chosen, never on the landing page.
   const cur = S.get();
