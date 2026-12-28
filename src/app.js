@@ -4,6 +4,7 @@ import { esc, MARK, toast, confirmDialog } from './ui/dom.js';
 import { scoreAsync } from './scoring.js';
 import { effectiveSkills } from './core/jd.js';
 import { landing } from './pages/landing.js';
+import { initMotion, afterRender, prefersReducedMotion } from './motion.js';
 import { recruiterHome, recruiterDetail, recruiterCompare } from './pages/recruiter.js';
 import { candidateHome, builderPage } from './pages/candidate.js';
 import { settingsPage } from './pages/settings.js';
@@ -147,17 +148,23 @@ export function render() {
   const current = path.startsWith('/settings') ? 'settings' : path.startsWith('/privacy') ? 'privacy' : '';
   const body = page(m, { ui, S: S.get(), rankings });
   const top = path === '/' ? '' : header(current);
-  // Entrance animation only when the page changes; re-renders of the same page stay still.
   const changed = path !== lastPath;
   lastPath = path;
-  app.className = changed ? 'page-enter' : '';
-  app.innerHTML = `${top}<main id="main" tabindex="-1">${body}</main>`;
-  // Ask about the passphrase once, after the role is chosen, never on the landing page.
-  const cur = S.get();
-  const onLanding = (location.hash.replace(/^#/, '') || '/') === '/';
-  if (cur && cur.mode && !cur.settings.lockAsked && !lockDismissed && !onLanding) app.insertAdjacentHTML('beforeend', lockPromptHtml());
-  const flash = ui.flash;
-  if (flash) { ui.flash = ''; toast(flash); }
+  // Page changes cross-fade with the View Transitions API where supported. Elsewhere the entrance animation runs.
+  const useTransition = changed && !!document.startViewTransition && !prefersReducedMotion() && !document.documentElement.classList.contains('lite');
+  const paint = () => {
+    app.className = changed && !useTransition ? 'page-enter' : '';
+    app.innerHTML = `${top}<main id="main" tabindex="-1">${body}</main>`;
+    // Ask about the passphrase once, after the role is chosen, never on the landing page.
+    const cur = S.get();
+    const onLanding = (location.hash.replace(/^#/, '') || '/') === '/';
+    if (cur && cur.mode && !cur.settings.lockAsked && !lockDismissed && !onLanding) app.insertAdjacentHTML('beforeend', lockPromptHtml());
+    afterRender(app, changed);
+    const flash = ui.flash;
+    if (flash) { ui.flash = ''; toast(flash); }
+  };
+  if (useTransition) document.startViewTransition(paint);
+  else paint();
 }
 
 function route() {
@@ -172,6 +179,7 @@ export async function setMode(mode) {
 
 export function boot() {
   S.boot();
+  initMotion();
   // Opening the app again goes straight to the mode the user picked last time.
   const first = S.status.value === 'ready' && !location.hash && S.get().mode;
   if (first) history.replaceState(null, '', modeHome(S.get().mode));

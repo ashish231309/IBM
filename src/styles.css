@@ -326,6 +326,51 @@ input:focus, textarea:focus, select:focus { box-shadow: 0 0 0 4px rgba(212, 255,
 .modal { animation: sg-pop 0.26s var(--ease-out) backwards; }
 .gate-card { animation: sg-pop 0.42s var(--ease-out) backwards; }
 
+/* Progressive effects. Scoped to .motion (set by JS when motion is allowed) and .fine (mouse or trackpad). */
+::selection { background: var(--lime); color: var(--ink); }
+.scroll-progress {
+  position: fixed; top: 0; left: 0; right: 0; height: 5px; z-index: 70; pointer-events: none;
+  background: var(--lime); border-bottom: 2px solid var(--ink); transform-origin: left center; transform: scaleX(0);
+}
+.btn, .pill { translate: var(--tx, 0px) var(--ty, 0px); }
+.btn { position: relative; overflow: hidden; isolation: isolate; transition: transform 0.12s var(--ease-out), box-shadow 0.15s var(--ease-out), translate 0.35s var(--ease-out), background 0.15s; }
+.btn::after {
+  content: ""; position: absolute; top: -2px; bottom: -2px; left: 0; width: 45%; pointer-events: none;
+  background: linear-gradient(100deg, transparent 0%, rgba(255, 255, 255, 0.65) 50%, transparent 100%);
+  transform: translateX(-130%) skewX(-18deg);
+}
+@keyframes sg-shine { to { transform: translateX(330%) skewX(-18deg); } }
+.fine .btn:not([disabled]):hover::after { animation: sg-shine 0.8s var(--ease-out); }
+.fine .card:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 var(--ink); }
+.fine .kpi:hover { transform: translateY(-2px); }
+.kpi, .card { transition: box-shadow 0.2s var(--ease-out), transform 0.25s var(--ease-out), background 0.2s; }
+
+/* Spotlight: a soft glow follows the pointer across cards. Sits behind the text (z-index -1 inside its own stacking context). */
+.motion .card, .motion .block, .motion .kpi { position: relative; isolation: isolate; }
+.motion .card::after, .motion .block::after, .motion .kpi::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1; opacity: 0;
+  transition: opacity 0.35s ease;
+  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgba(212, 255, 74, 0.55), rgba(212, 255, 74, 0) 70%);
+}
+.motion .block::after { background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 70%); }
+.fine.motion .card:hover::after, .fine.motion .block:hover::after, .fine.motion .kpi:hover::after { opacity: 1; }
+
+/* Scroll reveal: below-the-fold cards rise in as they arrive. */
+.motion .reveal { transition: opacity 0.7s var(--ease-out), transform 0.7s var(--ease-out), box-shadow 0.2s; }
+.motion .reveal:not(.in) { opacity: 0; transform: translateY(22px); }
+
+/* Tables: a soft row highlight under the pointer. */
+.table-wrap tbody tr { transition: background 0.15s; }
+.fine .table-wrap tbody tr:hover { background: rgba(212, 255, 74, 0.2); }
+
+/* Page changes that the browser cross-fades (View Transitions API). */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.38s; animation-timing-function: var(--ease-out); }
+
+/* Slow machines: heavier extras are switched off by JS (class "lite"). */
+.lite .btn, .lite .pill { translate: none; }
+.lite .card::after, .lite .block::after, .lite .kpi::after { display: none; }
+.lite .fine .card:hover { transform: none; }
+
 /* Reduced motion: stop all animation and transition, keep the end state. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

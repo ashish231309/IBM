@@ -37,6 +37,7 @@ npm run preview    # serve dist/ locally
 | Optional AI tip | `src/core/llm.js` | Off by default. With the user's own key, one short tip is requested from an OpenAI-compatible endpoint. Only facts are sent (job title, missing skills, years, degrees). Any failure falls back to the rule-based tip. |
 | Storage | `src/core/store.js`, `src/state.js` | Saved in localStorage. With the passphrase lock on (default), the whole state is encrypted with AES-GCM, using a key from PBKDF2-SHA-256 (150,000 iterations). The key stays in memory. |
 | Scoring worker | `src/workers/score.worker.js`, `src/scoring.js` | Runs scoring off the main thread, so large batches do not freeze the page. Falls back to the main thread where workers are unavailable. |
+| Motion | `src/motion.js` | Smooth scrolling with Lenis, spotlight and magnetic hover (mouse only), scroll reveal, count-up numbers, reading progress bar, cross-fade between pages where supported. A frame-time check turns the heavier extras off on slow machines (class `lite`). Reduced-motion users get none of it. |
 | UI | `src/app.js`, `src/pages/*.js`, `src/styles.css` | Hash-based routing, no framework. The colour-block design uses a deep green base, off-white, lime, coral, and 2px outlines. |
 
 Heavy libraries (PDF reading, DOCX reading, PDF and DOCX writing) load only when used, so the first page loads quickly on low-end laptops. The main bundle is about 80 KB before gzip.
