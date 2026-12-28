@@ -5,7 +5,7 @@ import { emptyProfile } from './core/builder.js';
 import * as store from './core/store.js';
 
 const listeners = new Set();
-export const status = { value: 'loading' }; // loading | new | locked | ready
+export const status = { value: 'loading' }; // loading | locked | ready
 let state = null;
 let key = null;
 let salt = null;
@@ -19,6 +19,7 @@ export function defaults() {
     settings: {
       blindMode: true, // recruiter default: hide names and filenames
       passphraseOn: true, // recommended
+      lockAsked: false, // true once the user has answered the passphrase question after picking a role
       weights: { ...DEFAULT_WEIGHTS },
       hardFilter: false,
       ai: { enabled: false, apiKey: '', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini' },
@@ -44,11 +45,11 @@ export function update(fn) {
 
 export function boot() {
   const stored = store.readStored();
-  if (!stored) { state = defaults(); status.value = 'new'; return; }
+  if (!stored) { state = defaults(); status.value = 'ready'; return; }
   if (stored.enc) { state = null; status.value = 'locked'; return; }
   state = mergeDefaults(stored.state);
-  // Plain data with the passphrase flag on means the lock was never completed. Ask again instead of running unprotected.
-  status.value = state.settings.passphraseOn ? 'new' : 'ready';
+  // The passphrase question is asked after a role is picked (see app.js), not here.
+  status.value = 'ready';
 }
 
 function mergeDefaults(s) {
@@ -81,12 +82,13 @@ export async function unlock(passphrase) {
   notify();
 }
 
-// First run: choose a passphrase (default) or skip it.
+// Turn the lock on with a new passphrase.
 export async function setPassphrase(passphrase) {
   salt = store.newSalt();
   key = await store.deriveKey(passphrase, salt);
   state = state || defaults();
   state.settings.passphraseOn = true;
+  state.settings.lockAsked = true;
   status.value = 'ready';
   await write();
   notify();
@@ -97,6 +99,7 @@ export async function skipPassphrase() {
   salt = null;
   state = state || defaults();
   state.settings.passphraseOn = false;
+  state.settings.lockAsked = true;
   status.value = 'ready';
   await write();
   notify();
@@ -116,7 +119,7 @@ export async function clearAll() {
   state = defaults();
   key = null;
   salt = null;
-  status.value = 'new';
+  status.value = 'ready';
   notify();
 }
 

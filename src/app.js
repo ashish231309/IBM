@@ -61,12 +61,12 @@ function header(current) {
   </header>`;
 }
 
-function setupScreen() {
-  return `<main class="gate"><div class="card gate-card">
-    <div class="gate-mark">${MARK}</div>
-    <h1>Protect your data on this device</h1>
-    <p class="lead">Your resumes and job descriptions stay in this browser. A passphrase scrambles them here, so someone else using this computer cannot read them.</p>
-    <form id="setup-form" class="stack">
+// Pop-up asked once, after a role is picked. Blocks the workspace until answered. The toggle is on by default.
+function lockPromptHtml() {
+  return `<div class="modal-wrap"><div class="modal card" role="dialog" aria-modal="true" aria-labelledby="lock-t">
+    <h2 id="lock-t">Lock your data with a passphrase?</h2>
+    <p>Your resumes and job descriptions stay in this browser. A passphrase scrambles them here, so someone else using this computer cannot read them.</p>
+    <form id="lock-form" class="stack">
       <label class="switch-row">
         <span class="switch"><input type="checkbox" id="lock-toggle" data-change="gateLock" checked><span class="track"></span></span>
         <span><strong>Lock my data with a passphrase</strong> <span class="hint">(recommended to turn on)</span><br><span class="hint">We cannot recover a forgotten passphrase.</span></span>
@@ -76,9 +76,9 @@ function setupScreen() {
         <label>Type it again<input name="pass2" type="password" autocomplete="new-password" minlength="8" required></label>
       </div>
       <p class="hint" id="gate-err" role="alert"></p>
-      <div class="row gap wrap"><button class="btn primary" type="submit" id="gate-submit">Set passphrase</button></div>
+      <div class="row end gap"><button class="btn primary" type="submit" id="gate-submit">Set passphrase</button></div>
       <p class="hint">You can change this later in Settings.</p>
-    </form></div></main>`;
+    </form></div></div>`;
 }
 
 function lockScreen() {
@@ -98,14 +98,14 @@ async function onGateSubmit(e) {
   const err = document.getElementById('gate-err');
   e.preventDefault();
   try {
-    if (f.id === 'setup-form' && !document.getElementById('lock-toggle')?.checked) {
+    if (f.id === 'lock-form' && !document.getElementById('lock-toggle')?.checked) {
       await S.skipPassphrase();
       route();
       return;
     }
-    const pass = f.pass.value;
-    if (f.id === 'setup-form') {
-      if (f.pass2.value !== pass) { err.textContent = 'The two passphrases do not match.'; return; }
+    const pass = f.elements.namedItem('pass').value;
+    if (f.id === 'lock-form') {
+      if (f.elements.namedItem('pass2').value !== pass) { err.textContent = 'The two passphrases do not match.'; return; }
       if (pass.length < 8) { err.textContent = 'Use at least 8 characters.'; return; }
       await S.setPassphrase(pass);
     } else {
@@ -133,7 +133,6 @@ export function render() {
   const app = document.getElementById('app');
   const st = S.status.value;
   if (st === 'loading') { app.innerHTML = '<p class="center">Loading…</p>'; return; }
-  if (st === 'new') { app.innerHTML = setupScreen(); return; }
   if (st === 'locked') { app.innerHTML = lockScreen(); return; }
   const path = location.hash.replace(/^#/, '') || '/';
   const hit = routes.find(([re]) => re.test(path));
@@ -143,6 +142,9 @@ export function render() {
   const body = page(m, { ui, S: S.get(), rankings });
   const top = path === '/' ? '' : header(current);
   app.innerHTML = `${top}<main id="main" tabindex="-1">${body}</main>`;
+  // Ask about the passphrase once, after the role is chosen, never on the landing page.
+  const cur = S.get();
+  if (cur && cur.mode && !cur.settings.lockAsked) app.insertAdjacentHTML('beforeend', lockPromptHtml());
   const flash = ui.flash;
   if (flash) { ui.flash = ''; toast(flash); }
 }
@@ -162,7 +164,7 @@ export function boot() {
   // Opening the app again goes straight to the mode the user picked last time.
   const first = S.status.value === 'ready' && !location.hash && S.get().mode;
   if (first) history.replaceState(null, '', modeHome(S.get().mode));
-  S.subscribe(() => { if (S.status.value === 'ready' || S.status.value === 'new') render(); });
+  S.subscribe(() => { if (S.status.value === 'ready') render(); });
   window.addEventListener('hashchange', () => route());
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-action]');
@@ -176,7 +178,7 @@ export function boot() {
     if (el && changes[el.dataset.change]) Promise.resolve(changes[el.dataset.change](e.target, e)).catch((err) => toast(err.message));
   });
   document.addEventListener('submit', (e) => {
-    if (e.target.id === 'setup-form' || e.target.id === 'unlock-form') { onGateSubmit(e); return; }
+    if (e.target.id === 'lock-form' || e.target.id === 'unlock-form') { onGateSubmit(e); return; }
     const name = e.target.dataset.submit;
     if (name && actions['submit:' + name]) { e.preventDefault(); Promise.resolve(actions['submit:' + name](e.target, e)).catch((err) => toast(err.message)); }
   });
