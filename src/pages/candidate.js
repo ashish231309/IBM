@@ -58,9 +58,9 @@ export function candidateHome(m, ctx) {
       </div>
       <div class="stack">
         <div class="kpis">
-          <div class="kpi card lime"><span>ATS readiness</span><strong>${ats ? ats.score : '–'}</strong><small>out of 100</small></div>
-          <div class="kpi card"><span>Job match</span><strong>${mt ? mt.match : '–'}</strong><small>${jobA ? 'out of 100' : 'add a job to see this'}</small></div>
-          <div class="kpi card coral"><span>Tailoring</span><strong>${mt && mt.tailoring !== null ? mt.tailoring : '–'}</strong><small>requirements covered</small></div>
+          <div class="kpi"><span>ATS readiness</span><strong>${ats ? ats.score : '–'}</strong><small>out of 100</small></div>
+          <div class="kpi"><span>Job match</span><strong>${mt ? mt.match : '–'}</strong><small>${jobA ? 'out of 100' : 'add a job to see this'}</small></div>
+          <div class="kpi"><span>Tailoring</span><strong>${mt && mt.tailoring !== null ? mt.tailoring : '–'}</strong><small>requirements covered</small></div>
         </div>
         <section class="card stack" aria-labelledby="ats-h"><h2 id="ats-h">ATS readiness checks</h2>${checks}
           <p class="hint">ATS readiness shows how cleanly a resume can be read. It does not predict any one company's screening.</p></section>
@@ -153,7 +153,7 @@ export function builderPage(m, ctx) {
           ${sugg.map((x) => `<div class="sugg"><p>${esc(x.question)}</p><div class="row gap"><button class="btn small primary" data-action="acceptSkill" data-skill="${esc(x.skill)}">Yes, add it</button><button class="btn small" data-action="rejectSkill" data-skill="${esc(x.skill)}">No</button></div></div>`).join('')}`
         : '<p class="hint">No missing keywords. Nice work.</p>'}
         </section>
-        ${warnings.length ? `<section class="card coral stack" aria-live="polite"><h2>Before you export</h2><ul class="reasons">${warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></section>` : ''}
+        ${warnings.length ? `<section class="card warn stack" aria-live="polite"><h2>Before you export</h2><ul class="reasons">${warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></section>` : ''}
         <section class="card stack" aria-labelledby="pv-h">
           <h2 id="pv-h">Preview</h2>
           <div class="sheet" aria-label="Resume preview">${lines.map((l) => `<div class="pl pl-${l.t}">${l.t === 'bullet' ? '• ' : ''}${esc(l.text)}</div>`).join('') || '<p class="hint">Your resume preview appears here.</p>'}</div>

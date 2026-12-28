@@ -53,7 +53,7 @@ export function recruiterHome(m, ctx) {
       : '<p class="hint">Paste a job description and analyse it. You can then edit the must-haves and nice-to-haves.</p>'}
   </section>`;
 
-  const uploadCard = `<section class="card lime stack" aria-labelledby="up-h">
+  const uploadCard = `<section class="card stack" aria-labelledby="up-h">
     <h2 id="up-h">Resumes</h2>
     <label class="drop"><input class="sr" type="file" multiple accept=".txt,.pdf,.docx" data-change="upload"><span class="drop-title">Choose resumes</span><small>TXT, PDF or DOCX. Up to 100 files at once. Scoring happens on this device.</small></label>
     <p>${s.candidates.length} resume${s.candidates.length === 1 ? '' : 's'} loaded.</p>
@@ -109,9 +109,9 @@ export function recruiterHome(m, ctx) {
       <div class="stack">${jobCard}${uploadCard}</div>
       <div class="stack">
         <div class="kpis">
-          <div class="kpi card"><span>Average fit</span><strong>${avg ?? '–'}</strong><small>out of 100</small></div>
-          <div class="kpi card lime"><span>Strong matches</span><strong>${strong}</strong><small>score 70 or more</small></div>
-          <div class="kpi card coral"><span>Needs review</span><strong>${review}</strong><small>score under 50</small></div>
+          <div class="kpi"><span>Average fit</span><strong>${avg ?? '–'}</strong><small>out of 100</small></div>
+          <div class="kpi"><span>Strong matches</span><strong>${strong}</strong><small>score 70 or more</small></div>
+          <div class="kpi"><span>Needs review</span><strong>${review}</strong><small>score under 50</small></div>
         </div>
         <section class="card stack" aria-label="Ranking">
           <div class="toolbar">
@@ -211,7 +211,7 @@ export function recruiterCompare(m, ctx) {
   return `<div class="page">
     <div class="page-head"><h1>Compare candidates</h1><a class="btn" href="#/recruiter">Back to ranking</a></div>
     <div class="cmp-grid">${cards}</div>
-    <section class="card lime stack">
+    <section class="card stack">
       <div class="row between"><h2>Where they differ</h2><span class="tag">Rule-based</span></div>
       <ul class="reasons"><li>${esc(labels.get(best.id))} scores highest at ${best.score} out of 100.</li>${diffs}</ul>
     </section>

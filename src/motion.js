@@ -1,4 +1,5 @@
-// Motion layer: smooth scrolling (Lenis), hover feedback, scroll reveal, count-up numbers, and a reading progress bar.
+// Motion layer: smooth scrolling (Lenis), scroll reveal, count-up numbers, and a reading progress bar.
+// Hover and press feedback are plain CSS colour and surface changes (no pointer-following effects).
 // Everything animates transform or opacity only. A frame-time check runs at start-up: if the machine drops below
 // about 35 fps, the heavier extras switch off ("lite" mode), so the page never feels stuck on a slow laptop.
 // Reduced-motion users get no extras and native scrolling.
@@ -36,10 +37,6 @@ export function initMotion() {
     respectReducedMotion: true,
   });
 
-  if (finePointer()) {
-    document.addEventListener('pointermove', onPointer, { passive: true });
-    document.addEventListener('pointerleave', resetMagnet, { passive: true, capture: true });
-  }
   watchFrames();
   updateProgress();
 }
@@ -92,52 +89,6 @@ function updateProgress() {
   const p = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
   progressEl.style.transform = `scaleX(${p})`;
 }
-
-// --- pointer feedback: spotlight on cards, gentle magnet on buttons ---------------
-const SPOT = '.card, .block, .kpi';
-const MAGNET = '.btn, .pill';
-let pending = null;
-let frameQueued = false;
-let magnetEl = null;
-
-function onPointer(e) {
-  if (lite || e.pointerType !== 'mouse') return;
-  pending = e;
-  if (frameQueued) return;
-  frameQueued = true;
-  requestAnimationFrame(applyPointer);
-}
-
-function applyPointer() {
-  frameQueued = false;
-  const e = pending;
-  if (!e || lite) return;
-  const spot = e.target.closest?.(SPOT);
-  if (spot) {
-    const r = spot.getBoundingClientRect();
-    spot.style.setProperty('--mx', `${e.clientX - r.left}px`);
-    spot.style.setProperty('--my', `${e.clientY - r.top}px`);
-  }
-  const mag = e.target.closest?.(MAGNET);
-  if (magnetEl && magnetEl !== mag) resetMagnet();
-  if (mag && !mag.disabled) {
-    const r = mag.getBoundingClientRect();
-    const dx = (e.clientX - (r.left + r.width / 2)) * 0.18;
-    const dy = (e.clientY - (r.top + r.height / 2)) * 0.22;
-    mag.style.setProperty('--tx', `${clamp(dx, -6, 6).toFixed(1)}px`);
-    mag.style.setProperty('--ty', `${clamp(dy, -6, 6).toFixed(1)}px`);
-    magnetEl = mag;
-  }
-}
-
-function resetMagnet() {
-  if (!magnetEl) return;
-  magnetEl.style.removeProperty('--tx');
-  magnetEl.style.removeProperty('--ty');
-  magnetEl = null;
-}
-
-const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 
 // --- scroll reveal: below-the-fold cards rise in as they arrive ------------------------------
 function reveal(root) {
