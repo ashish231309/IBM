@@ -3,7 +3,7 @@ export function esc(v) {
   return String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-// Score band sets the colour of the rule under the number: 70+ lime, 50 to 69 paper, under 50 coral. The number is the message.
+// Score class follows the palette rule: 70+ lime, 50 to 69 outlined, under 50 coral.
 export function scoreClass(n) {
   if (n >= 70) return 'hi';
   if (n >= 50) return 'mid';
@@ -11,7 +11,7 @@ export function scoreClass(n) {
 }
 
 export function scoreBadge(n, big = false) {
-  return `<span class="score ${scoreClass(n)}${big ? ' big' : ''}" style="--v:${Number(n) || 0}" aria-label="${n} out of 100">${n}<small> / 100</small></span>`;
+  return `<span class="score ${scoreClass(n)}${big ? ' big' : ''}" aria-label="${n} out of 100">${n}<small> / 100</small></span>`;
 }
 
 // Labels: A, B, ... Z, AA, AB ... Used in blind mode so no name or filename shows.
