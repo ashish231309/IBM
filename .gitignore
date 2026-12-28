@@ -1,0 +1,10 @@
+node_modules/
+dist/
+coverage/
+*.log
+.DS_Store
+.env
+.env.*
+# Test data and evaluation outputs live in Google Drive, not in the repo
+testdata/
+evaluation/output/

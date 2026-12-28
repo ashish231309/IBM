@@ -1,0 +1,126 @@
+// App state with local persistence. One object holds everything the user has entered.
+// It is saved to this browser after each change. With a passphrase set, it is encrypted at rest.
+import { DEFAULT_WEIGHTS } from './core/match.js';
+import { emptyProfile } from './core/builder.js';
+import * as store from './core/store.js';
+
+const listeners = new Set();
+export const status = { value: 'loading' }; // loading | new | locked | ready
+let state = null;
+let key = null;
+let salt = null;
+let saveTimer = null;
+
+export function defaults() {
+  return {
+    v: 1,
+    mode: null, // 'recruiter' | 'candidate'
+    privacySeen: false,
+    settings: {
+      blindMode: true, // recruiter default: hide names and filenames
+      passphraseOn: true, // recommended
+      weights: { ...DEFAULT_WEIGHTS },
+      hardFilter: false,
+      ai: { enabled: false, apiKey: '', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini' },
+    },
+    jobs: [], // { id, title, text, analysis, edits: { addMust, addNice, remove } }
+    activeJobId: null,
+    candidates: [], // { id, filename, sizeKB, redacted, years, degrees, skills, addedAt }
+    me: { resume: '', resumeFile: '', job: '', jobAnalysis: null, savedAt: null },
+    builder: { profile: emptyProfile(), decisions: {}, savedAt: null },
+  };
+}
+
+export const get = () => state;
+export const subscribe = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
+const notify = () => listeners.forEach((fn) => fn());
+
+// Mutate and save. Keep this synchronous so the UI never sees a half-written state.
+export function update(fn) {
+  fn(state);
+  notify();
+  scheduleSave();
+}
+
+export function boot() {
+  const stored = store.readStored();
+  if (!stored) { state = defaults(); status.value = 'new'; return; }
+  if (stored.enc) { state = null; status.value = 'locked'; return; }
+  state = mergeDefaults(stored.state);
+  // Plain data with the passphrase flag on means the lock was never completed. Ask again instead of running unprotected.
+  status.value = state.settings.passphraseOn ? 'new' : 'ready';
+}
+
+function mergeDefaults(s) {
+  const d = defaults();
+  return { ...d, ...s, settings: { ...d.settings, ...(s.settings || {}), ai: { ...d.settings.ai, ...(s.settings?.ai || {}) }, weights: { ...d.settings.weights, ...(s.settings?.weights || {}) } }, me: { ...d.me, ...(s.me || {}) }, builder: { ...d.builder, ...(s.builder || {}), profile: { ...d.builder.profile, ...(s.builder?.profile || {}) } } };
+}
+
+function scheduleSave() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => { write().catch(() => {}); }, 250);
+}
+
+async function write() {
+  if (!state) return;
+  state.lastSaved = new Date().toISOString();
+  if (state.settings.passphraseOn && key) {
+    store.writeStored(await store.encryptState(state, key, salt));
+  } else {
+    store.writeStored({ v: 1, enc: false, state });
+  }
+}
+
+export async function unlock(passphrase) {
+  const stored = store.readStored();
+  const out = await store.decryptState(stored, passphrase); // throws if wrong
+  state = mergeDefaults(out.state);
+  key = out.key;
+  salt = out.salt;
+  status.value = 'ready';
+  notify();
+}
+
+// First run: choose a passphrase (default) or skip it.
+export async function setPassphrase(passphrase) {
+  salt = store.newSalt();
+  key = await store.deriveKey(passphrase, salt);
+  state = state || defaults();
+  state.settings.passphraseOn = true;
+  status.value = 'ready';
+  await write();
+  notify();
+}
+
+export async function skipPassphrase() {
+  key = null;
+  salt = null;
+  state = state || defaults();
+  state.settings.passphraseOn = false;
+  status.value = 'ready';
+  await write();
+  notify();
+}
+
+// Turn the passphrase off: data becomes plain text in this browser.
+export async function turnOffPassphrase() {
+  key = null;
+  salt = null;
+  update((s) => { s.settings.passphraseOn = false; });
+  await write();
+}
+
+export async function clearAll() {
+  if (saveTimer) clearTimeout(saveTimer);
+  store.clearStored();
+  state = defaults();
+  key = null;
+  salt = null;
+  status.value = 'new';
+  notify();
+}
+
+export function storedKB() {
+  const raw = localStorage.getItem('shortgrain.v1') || '';
+  return Math.max(1, Math.round(raw.length / 1024));
+}

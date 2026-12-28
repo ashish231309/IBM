@@ -1,0 +1,202 @@
+// App shell: boot, lock and setup screens, top bar, router, and action dispatch.
+import * as S from './state.js';
+import { esc, MARK, toast, confirmDialog } from './ui/dom.js';
+import { scoreAsync } from './scoring.js';
+import { effectiveSkills } from './core/jd.js';
+import { landing } from './pages/landing.js';
+import { recruiterHome, recruiterDetail, recruiterCompare } from './pages/recruiter.js';
+import { candidateHome, builderPage } from './pages/candidate.js';
+import { settingsPage } from './pages/settings.js';
+import { privacyPage } from './pages/privacy.js';
+
+export { ui, actions, changes, register } from './registry.js';
+import { ui, actions, changes, register } from './registry.js';
+
+const routes = [
+  [/^\/?$/, landing],
+  [/^\/recruiter$/, recruiterHome],
+  [/^\/recruiter\/candidate\/([\w-]+)$/, recruiterDetail],
+  [/^\/recruiter\/compare$/, recruiterCompare],
+  [/^\/candidate$/, candidateHome],
+  [/^\/candidate\/builder$/, builderPage],
+  [/^\/settings$/, settingsPage],
+  [/^\/privacy$/, privacyPage],
+];
+
+export const modeHome = (mode) => (mode === 'recruiter' ? '#/recruiter' : mode === 'candidate' ? '#/candidate' : '#/');
+
+// Ranking cache. Recomputed in the worker when the job, edits, candidates or weights change.
+export function rankings(cb) {
+  const s = S.get();
+  const job = s.jobs.find((j) => j.id === s.activeJobId);
+  const eff = job ? effectiveSkills(job) : null;
+  const key = JSON.stringify([job?.id, eff, s.candidates.map((c) => c.id), s.settings.weights, s.settings.hardFilter]);
+  if (key !== ui.resultsKey) {
+    ui.resultsKey = key;
+    ui.results = null;
+    if (!job || s.candidates.length === 0) { ui.results = []; return ui.results; }
+    scoreAsync({
+      jd: { ...eff, text: job.analysis?.text || job.text || '' },
+      candidates: s.candidates.map((c) => ({ id: c.id, redacted: c.redacted, years: c.years, degrees: c.degrees, skills: c.skills })),
+      weights: s.settings.weights,
+      hardFilter: s.settings.hardFilter,
+    }).then((res) => { ui.results = res; render(); }).catch((e) => { ui.results = []; toast(`Scoring failed: ${e.message}`); render(); });
+  }
+  return ui.results;
+}
+
+function header(current) {
+  const s = S.get();
+  const mode = s?.mode;
+  return `<header class="topbar">
+    <a class="brand" href="#/" aria-label="Shortgrain home">${MARK}<span>Shortgrain</span></a>
+    <nav class="modes" aria-label="Mode">
+      <button class="pill ${mode === 'recruiter' ? 'on' : ''}" data-action="setMode" data-mode="recruiter" aria-pressed="${mode === 'recruiter'}">Recruiter</button>
+      <button class="pill ${mode === 'candidate' ? 'on' : ''}" data-action="setMode" data-mode="candidate" aria-pressed="${mode === 'candidate'}">Candidate</button>
+    </nav>
+    <nav class="links" aria-label="Site">
+      <a href="#/settings" ${current === 'settings' ? 'aria-current="page"' : ''}>Settings</a>
+      <a href="#/privacy" ${current === 'privacy' ? 'aria-current="page"' : ''}>Privacy</a>
+    </nav>
+  </header>`;
+}
+
+function setupScreen() {
+  return `<main class="gate"><div class="card gate-card">
+    <div class="gate-mark">${MARK}</div>
+    <h1>Protect your data on this device</h1>
+    <p class="lead">Your resumes and job descriptions stay in this browser. A passphrase scrambles them here, so someone else using this computer cannot read them.</p>
+    <form id="setup-form" class="stack">
+      <label class="switch-row">
+        <span class="switch"><input type="checkbox" id="lock-toggle" data-change="gateLock" checked><span class="track"></span></span>
+        <span><strong>Lock my data with a passphrase</strong> <span class="hint">(recommended to turn on)</span><br><span class="hint">We cannot recover a forgotten passphrase.</span></span>
+      </label>
+      <div id="lock-fields" class="stack">
+        <label>Passphrase (8 characters or more)<input name="pass" type="password" autocomplete="new-password" minlength="8" required></label>
+        <label>Type it again<input name="pass2" type="password" autocomplete="new-password" minlength="8" required></label>
+      </div>
+      <p class="hint" id="gate-err" role="alert"></p>
+      <div class="row gap wrap"><button class="btn primary" type="submit" id="gate-submit">Set passphrase</button></div>
+      <p class="hint">You can change this later in Settings.</p>
+    </form></div></main>`;
+}
+
+function lockScreen() {
+  return `<main class="gate"><div class="card gate-card">
+    <div class="gate-mark">${MARK}</div>
+    <h1>Unlock Shortgrain</h1>
+    <p class="lead">Enter your passphrase to open your saved data on this device.</p>
+    <form id="unlock-form" class="stack">
+      <label>Passphrase<input name="pass" type="password" autocomplete="current-password" required></label>
+      <p class="hint" id="gate-err" role="alert"></p>
+      <div class="row gap wrap"><button class="btn primary" type="submit">Unlock</button><button class="btn danger" type="button" data-action="forgotPassphrase">Forgot it? Clear all data</button></div>
+    </form></div></main>`;
+}
+
+async function onGateSubmit(e) {
+  const f = e.target;
+  const err = document.getElementById('gate-err');
+  e.preventDefault();
+  try {
+    if (f.id === 'setup-form' && !document.getElementById('lock-toggle')?.checked) {
+      await S.skipPassphrase();
+      route();
+      return;
+    }
+    const pass = f.pass.value;
+    if (f.id === 'setup-form') {
+      if (f.pass2.value !== pass) { err.textContent = 'The two passphrases do not match.'; return; }
+      if (pass.length < 8) { err.textContent = 'Use at least 8 characters.'; return; }
+      await S.setPassphrase(pass);
+    } else {
+      await S.unlock(pass);
+    }
+    route();
+  } catch {
+    err.textContent = f.id === 'unlock-form' ? 'That passphrase does not open this data. Try again.' : 'Could not set the passphrase. Try again.';
+  }
+}
+
+// Setup screen: the passphrase lock is on by default. Turning it off reveals a plain "continue" path instead.
+changes.gateLock = (el) => {
+  const on = el.checked;
+  const fields = document.getElementById('lock-fields');
+  if (fields) fields.hidden = !on;
+  fields?.querySelectorAll('input').forEach((i) => { i.required = on; i.disabled = !on; });
+  const btn = document.getElementById('gate-submit');
+  if (btn) btn.textContent = on ? 'Set passphrase' : 'Continue without a lock';
+  const err = document.getElementById('gate-err');
+  if (err) err.textContent = '';
+};
+
+export function render() {
+  const app = document.getElementById('app');
+  const st = S.status.value;
+  if (st === 'loading') { app.innerHTML = '<p class="center">Loading…</p>'; return; }
+  if (st === 'new') { app.innerHTML = setupScreen(); return; }
+  if (st === 'locked') { app.innerHTML = lockScreen(); return; }
+  const path = location.hash.replace(/^#/, '') || '/';
+  const hit = routes.find(([re]) => re.test(path));
+  const [, page] = hit || routes[0];
+  const m = hit ? path.match(hit[0]) : null;
+  const current = path.startsWith('/settings') ? 'settings' : path.startsWith('/privacy') ? 'privacy' : '';
+  const body = page(m, { ui, S: S.get(), rankings });
+  const top = path === '/' ? '' : header(current);
+  app.innerHTML = `${top}<main id="main" tabindex="-1">${body}</main>`;
+  const flash = ui.flash;
+  if (flash) { ui.flash = ''; toast(flash); }
+}
+
+function route() {
+  render();
+  document.getElementById('main')?.focus({ preventScroll: true });
+}
+
+export async function setMode(mode) {
+  S.update((s) => { s.mode = mode; });
+  location.hash = modeHome(mode);
+}
+
+export function boot() {
+  S.boot();
+  // Opening the app again goes straight to the mode the user picked last time.
+  const first = S.status.value === 'ready' && !location.hash && S.get().mode;
+  if (first) history.replaceState(null, '', modeHome(S.get().mode));
+  S.subscribe(() => { if (S.status.value === 'ready' || S.status.value === 'new') render(); });
+  window.addEventListener('hashchange', () => route());
+  document.addEventListener('click', (e) => {
+    const el = e.target.closest('[data-action]');
+    if (!el) return;
+    const fn = actions[el.dataset.action];
+    // Checkboxes keep their native toggle, so only buttons and links skip the default action.
+    if (fn) { if (el.tagName !== 'INPUT') e.preventDefault(); Promise.resolve(fn(el, e)).catch((err) => toast(err.message || 'Something went wrong.')); }
+  });
+  document.addEventListener('change', (e) => {
+    const el = e.target.closest('[data-change]');
+    if (el && changes[el.dataset.change]) Promise.resolve(changes[el.dataset.change](e.target, e)).catch((err) => toast(err.message));
+  });
+  document.addEventListener('submit', (e) => {
+    if (e.target.id === 'setup-form' || e.target.id === 'unlock-form') { onGateSubmit(e); return; }
+    const name = e.target.dataset.submit;
+    if (name && actions['submit:' + name]) { e.preventDefault(); Promise.resolve(actions['submit:' + name](e.target, e)).catch((err) => toast(err.message)); }
+  });
+  // Pages with live text fields register input handlers here.
+  document.addEventListener('input', (e) => {
+    const el = e.target.closest('[data-input]');
+    if (el && actions['input:' + el.dataset.input]) actions['input:' + el.dataset.input](el, e);
+  });
+  route();
+}
+
+// App-level actions shared by the gate screens and the mode switch.
+register({
+  setMode: (el) => setMode(el.dataset.mode),
+  pick: (el) => setMode(el.dataset.mode),
+  skipPassphrase: async () => { await S.skipPassphrase(); render(); },
+  forgotPassphrase: async () => {
+    const ok = await confirmDialog({ title: 'Clear all data?', body: 'Without the passphrase, saved data cannot be opened. Clearing removes it from this browser.', okLabel: 'Clear all data', danger: true });
+    if (ok) { await S.clearAll(); render(); }
+  },
+});
+
+export { esc };
