@@ -62,8 +62,12 @@ function header(current) {
 }
 
 // Pop-up asked once, after a role is picked. Blocks the workspace until answered. The toggle is on by default.
+// Closed for this visit with the × button. It is not a decision: the question comes back on the next visit until it is answered.
+let lockDismissed = false;
+
 function lockPromptHtml() {
   return `<div class="modal-wrap"><div class="modal card" role="dialog" aria-modal="true" aria-labelledby="lock-t">
+    <button type="button" class="modal-close" data-action="lockLater" aria-label="Close and ask me again later">×</button>
     <h2 id="lock-t">Lock your data with a passphrase?</h2>
     <p>Your resumes and job descriptions stay in this browser. A passphrase scrambles them here, so someone else using this computer cannot read them.</p>
     <form id="lock-form" class="stack">
@@ -144,7 +148,8 @@ export function render() {
   app.innerHTML = `${top}<main id="main" tabindex="-1">${body}</main>`;
   // Ask about the passphrase once, after the role is chosen, never on the landing page.
   const cur = S.get();
-  if (cur && cur.mode && !cur.settings.lockAsked) app.insertAdjacentHTML('beforeend', lockPromptHtml());
+  const onLanding = (location.hash.replace(/^#/, '') || '/') === '/';
+  if (cur && cur.mode && !cur.settings.lockAsked && !lockDismissed && !onLanding) app.insertAdjacentHTML('beforeend', lockPromptHtml());
   const flash = ui.flash;
   if (flash) { ui.flash = ''; toast(flash); }
 }
@@ -195,6 +200,8 @@ register({
   setMode: (el) => setMode(el.dataset.mode),
   pick: (el) => setMode(el.dataset.mode),
   skipPassphrase: async () => { await S.skipPassphrase(); render(); },
+  // × on the pop-up: not now. Data stays unlocked until the question is answered, and Settings shows the lock as off.
+  lockLater: () => { lockDismissed = true; S.update((s) => { s.settings.passphraseOn = false; }); render(); },
   forgotPassphrase: async () => {
     const ok = await confirmDialog({ title: 'Clear all data?', body: 'Without the passphrase, saved data cannot be opened. Clearing removes it from this browser.', okLabel: 'Clear all data', danger: true });
     if (ok) { await S.clearAll(); render(); }
