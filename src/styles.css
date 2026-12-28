@@ -262,6 +262,9 @@ table.rank small { color: var(--muted); }
 /* Compare */
 .cmp-grid .card { display: flex; flex-direction: column; gap: 12px; }
 
+/* Site footer: a small credit line under every page */
+.site-foot { max-width: 1280px; margin: 0 auto; padding: 0 24px 24px; font-size: 0.85rem; color: #C9D6CE; }
+
 /* Small screens */
 @media (max-width: 980px) {
   .grid-main, .detail-grid { grid-template-columns: 1fr; }

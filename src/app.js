@@ -46,6 +46,11 @@ export function rankings(cb) {
   return ui.results;
 }
 
+// Small credit line under every page.
+function siteFooter() {
+  return `<footer class="site-foot">Shortgrain was made by Ashish Kumar. © ${new Date().getFullYear()} Ashish Kumar. All rights reserved.</footer>`;
+}
+
 function header(current) {
   const s = S.get();
   const mode = s?.mode;
@@ -154,7 +159,7 @@ export function render() {
   const useTransition = changed && !!document.startViewTransition && !prefersReducedMotion() && !document.documentElement.classList.contains('lite');
   const paint = () => {
     app.className = changed && !useTransition ? 'page-enter' : '';
-    app.innerHTML = `${top}<main id="main" tabindex="-1">${body}</main>`;
+    app.innerHTML = `${top}<main id="main" tabindex="-1">${body}</main>${siteFooter()}`;
     // Ask about the passphrase once, after the role is chosen, never on the landing page.
     const cur = S.get();
     const onLanding = (location.hash.replace(/^#/, '') || '/') === '/';
