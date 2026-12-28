@@ -40,7 +40,7 @@ npm run preview    # serve dist/ locally
 | Motion | `src/motion.js` | Smooth scrolling with Lenis, spotlight and magnetic hover (mouse only), scroll reveal, count-up numbers, reading progress bar, cross-fade between pages where supported. A frame-time check turns the heavier extras off on slow machines (class `lite`). Reduced-motion users get none of it. |
 | UI | `src/app.js`, `src/pages/*.js`, `src/styles.css` | Hash-based routing, no framework. The colour-block design uses a deep green base, off-white, lime, coral, and 2px outlines. |
 
-Heavy libraries (PDF reading, DOCX reading, PDF and DOCX writing) load only when used, so the first page loads quickly on low-end laptops. The main bundle is about 80 KB before gzip.
+Heavy libraries (PDF reading, DOCX reading, PDF and DOCX writing) load only when used, so the first page loads quickly on low-end laptops. The main bundle is about 110 KB before gzip (about 36 KB gzipped), plus about 18 KB of CSS.
 
 ## Privacy
 
@@ -57,10 +57,6 @@ Scores support human judgment. They do not make hiring decisions.
 
 Test data used for manual and evaluation work is synthetic. It is kept outside the repository.
 
-## Deploy (free)
-
-The app is a static site. `.github/workflows/pages.yml` builds it and publishes to GitHub Pages. To turn it on: repository Settings → Pages → Source: GitHub Actions.
-
 ## Known limits
 
 - Scores are explainable rules, not a trained model. They rank wording and skills; they do not measure ability.
@@ -76,5 +72,4 @@ index.html            entry page
 src/                  application code (see table above)
 tests/                unit tests
 public/favicon.svg    app icon
-.github/workflows/    Pages deployment
 ```
