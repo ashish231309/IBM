@@ -59,13 +59,41 @@ Test data used for manual and evaluation work is synthetic. It is kept outside t
 
 ## Planned
 
-Not built yet. Recorded here so the decisions are kept.
+Not built yet. These decisions are recorded so they are not lost.
 
-- **Embedding matching (optional).** First try `bge-small-en-v1.5` (about 34 MB quantized, 384-dimensional vectors). If it is too slow on a low-end laptop, switch to `all-MiniLM-L6-v2` (about 23 MB quantized). It runs in the browser only after an explicit click, and the privacy notice will list the one-time model download from Hugging Face.
-- **Score guard for tailoring and building.** A rewrite is accepted only if the score does not fall and every fact from the original resume is kept.
-- **LLM-based extraction and grounded tailoring**, through the user's own API key, with the rule-based path as the fallback.
-- **Citations on every reason** shown to recruiters.
-- **AI-written summary.** Today the summary is written by the candidate. A generated draft could be offered later, for the candidate to edit and accept.
+### AI features (all optional, all with a fallback to the rules)
+
+1. **LLM-based extraction.** An AI reads the whole resume and fills in a fixed form, for example `{ "skills": [...], "years": 3, "degree": null }`. The app checks that only allowed fields are present and that values are valid. If the answer is broken, it uses the current rules. Evaluation: compare both methods on about 30 resumes labelled by hand, and count the mistakes.
+2. **Grounded tailoring.** The AI rewrites one resume bullet for a job. The app accepts a rewrite only if every fact in it appears in the original (for example "200" and "candidates"). A rewrite with a new tool or number is rejected. The candidate accepts or rejects each bullet separately.
+3. **Semantic matching.** An embedding model finds phrases with similar meaning ("talent acquisition" and "led recruiters"). It runs only when the keyword match is weak. Measured by precision@5: of the top five candidates, how many a person also rates as good fits.
+4. **Explanations with citations.** Every reason shown to a recruiter points to the resume line that supports it, for example `Excel: found in "used MS Excel to track hiring"`. Reasons are built by code from facts the scorer already has. Any AI-written reason must name its source line, and a reason without a source is dropped.
+
+### Models
+
+- **Embedding model:** try `bge-small-en-v1.5` first (384-dimensional vectors, about 34 MB quantized). If it is too slow on a low-end laptop, use `all-MiniLM-L6-v2` (about 23 MB quantized). Size and speed must be measured before we commit.
+- The model runs in the browser and is downloaded once, then cached. It runs when a resume is saved, not on every keystroke.
+- Vectors come from resume text, so they are stored inside the encrypted state with everything else.
+- **LLM:** the provider the user chooses, through the user's own key.
+
+### Where the work runs
+
+- The browser does reading, scoring, export and the embedding model. No server is needed.
+- The AI work (features 1, 2 and 4) goes from the browser straight to the chosen provider. The app waits up to 12 seconds, then falls back to the rules.
+- No rented servers. A server would receive resumes, which breaks the privacy statement.
+
+### LLMOps (light)
+
+- **Versioned prompts:** each prompt is a file in the repo with a version number, so changes can be traced and undone.
+- **Evaluation script:** on every prompt or model change, it runs the labelled resumes and prints the results. A change that lowers accuracy is reverted.
+- **Guardrail counts:** rejected bullets are counted locally. Nothing is sent out.
+- **Model card:** a short document listing the model, the date, known failure cases and what data is sent.
+- No hosted monitoring tools, because they would send resume text to a third party.
+
+### Before these ship
+
+- The privacy text must change. Right now the app says nothing is uploaded and that there are no network requests. That stops being true once a model download or an AI call exists. The README and the privacy page need updating.
+- The evaluation needs about 30 resumes labelled by a person. The 70 synthetic resumes in the test data are labelled by the same code that scores them, so they cannot prove accuracy.
+- Open decision: where the user's AI key is stored. Encrypted with the passphrase, or in plain browser storage when no passphrase is set.
 
 ## Known limits
 
