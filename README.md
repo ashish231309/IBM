@@ -59,41 +59,44 @@ Test data used for manual and evaluation work is synthetic. It is kept outside t
 
 ## Planned
 
-Not built yet. These decisions are recorded so they are not lost.
+Not built yet. This is the confirmed scope. Every AI feature falls back to the current rules if it fails.
 
-### AI features (all optional, all with a fallback to the rules)
+### AI features
 
-1. **LLM-based extraction.** An AI reads the whole resume and fills in a fixed form, for example `{ "skills": [...], "years": 3, "degree": null }`. The app checks that only allowed fields are present and that values are valid. If the answer is broken, it uses the current rules. Evaluation: compare both methods on about 30 resumes labelled by hand, and count the mistakes.
-2. **Grounded tailoring.** The AI rewrites one resume bullet for a job. The app accepts a rewrite only if every fact in it appears in the original (for example "200" and "candidates"). A rewrite with a new tool or number is rejected. The candidate accepts or rejects each bullet separately.
-3. **Semantic matching.** An embedding model finds phrases with similar meaning ("talent acquisition" and "led recruiters"). It runs only when the keyword match is weak. Measured by precision@5: of the top five candidates, how many a person also rates as good fits.
-4. **Explanations with citations.** Every reason shown to a recruiter points to the resume line that supports it, for example `Excel: found in "used MS Excel to track hiring"`. Reasons are built by code from facts the scorer already has. Any AI-written reason must name its source line, and a reason without a source is dropped.
+1. **LLM extraction.** The AI fills in a fixed form, for example `{ "skills": [...], "years": 3, "degree": null }`. The app checks that only allowed fields are present and the values are valid. If the answer is broken, the rules are used.
+   - **Extraction check:** compare both methods on about 30 resumes labelled by hand, and count the mistakes.
+2. **Grounded tailoring.** A rewritten bullet is accepted only if every fact in it appears in the original. The candidate accepts or rejects each bullet separately.
+   - **Score guard:** a rewrite cannot lower the resume's score.
+3. **Semantic matching.** Embeddings find matches when keywords are weak. Measured by precision@5: of the top five candidates, how many a person also rates as good fits.
+4. **Citations.** Every reason points to the resume line that supports it. A reason without a source is dropped.
 
 ### Models
 
-- **Embedding model:** try `bge-small-en-v1.5` first (384-dimensional vectors, about 34 MB quantized). If it is too slow on a low-end laptop, use `all-MiniLM-L6-v2` (about 23 MB quantized). Size and speed must be measured before we commit.
-- The model runs in the browser and is downloaded once, then cached. It runs when a resume is saved, not on every keystroke.
-- Vectors come from resume text, so they are stored inside the encrypted state with everything else.
-- **LLM:** the provider the user chooses, through the user's own key.
+- **Embedding model:** `bge-small-en-v1.5`, with `all-MiniLM-L6-v2` as the fallback. Runs in the browser, downloads once, and runs when a resume is saved. Vectors are stored encrypted.
+- **LLM:** the provider the user chooses, using the user's own key.
+- **API key:** stored encrypted with the passphrase.
 
 ### Where the work runs
 
-- The browser does reading, scoring, export and the embedding model. No server is needed.
-- The AI work (features 1, 2 and 4) goes from the browser straight to the chosen provider. The app waits up to 12 seconds, then falls back to the rules.
-- No rented servers. A server would receive resumes, which breaks the privacy statement.
+- The browser does reading, scoring, export and the embedding model. No server.
+- AI calls go straight from the browser to the chosen provider. The app waits up to 12 seconds, then falls back to the rules.
+- No rented servers, no vector database, no orchestration framework.
 
-### LLMOps (light)
+### LLMOps
 
-- **Versioned prompts:** each prompt is a file in the repo with a version number, so changes can be traced and undone.
-- **Evaluation script:** on every prompt or model change, it runs the labelled resumes and prints the results. A change that lowers accuracy is reverted.
-- **Guardrail counts:** rejected bullets are counted locally. Nothing is sent out.
-- **Model card:** a short document listing the model, the date, known failure cases and what data is sent.
-- No hosted monitoring tools, because they would send resume text to a third party.
+- Prompts are versioned files in the repo.
+- An evaluation script runs on every prompt or model change. A change that lowers accuracy is reverted.
+- Guardrail counts are kept locally. Nothing is sent out.
+- A model card records the model, the date, known failure cases and what data is sent.
+- No hosted monitoring.
 
-### Before these ship
+### Proposal
 
-- The privacy text must change. Right now the app says nothing is uploaded and that there are no network requests. That stops being true once a model download or an AI call exists. The README and the privacy page need updating.
-- The evaluation needs about 30 resumes labelled by a person. The 70 synthetic resumes in the test data are labelled by the same code that scores them, so they cannot prove accuracy.
-- Open decision: where the user's AI key is stored. Encrypted with the passphrase, or in plain browser storage when no passphrase is set.
+- A 10-section PDF due 29 Dec 2026, submitted via Google Form. Its scoring figures come from synthetic labels and are marked as such.
+
+### Test data
+
+- 70 synthetic resumes in the "Shortgrain test data" folder on Google Drive are kept for testing. They do not measure accuracy; the extraction check needs hand-labelled resumes.
 
 ## Known limits
 
