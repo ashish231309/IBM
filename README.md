@@ -44,7 +44,7 @@ Heavy libraries (PDF reading, DOCX reading, PDF and DOCX writing) load only when
 
 ## Privacy
 
-- No server receives your files. The app makes no network requests except the optional AI call to a provider you choose.
+- No server receives your files. The app makes no network requests except the optional AI calls to a provider you choose, with your own key.
 - Recruiter mode stores redacted resume text only. Raw contact details are not kept.
 - Candidate mode stores your own resume on your device so it survives a closed tab.
 - Clear all data is in Settings. The privacy notice is at `#/privacy` in the app.
@@ -57,46 +57,24 @@ Scores support human judgment. They do not make hiring decisions.
 
 Test data used for manual and evaluation work is synthetic. It is kept outside the repository.
 
-## Planned
+## AI features
 
-Not built yet. This is the confirmed scope. Every AI feature falls back to the current rules if it fails.
+Every AI feature is optional. Without a key, the app works on rules and offline. The key is saved only inside the passphrase lock. See `MODEL_CARD.md` for what is sent and the known limits.
 
-### AI features
+**Built**
+- **Skill extraction on import** (candidate builder). The AI fills in a fixed form. The app checks the form and keeps only skills that appear in the resume. Otherwise the rules are used.
+- **Grounded rewrites** (candidate builder). One line at a time. The rewrite is shown only if it adds no number or known skill, and the job match does not fall. The candidate accepts or rejects it.
+- **Local guardrail counts** in Settings. Never sent anywhere.
+- **Citation module**: each reason keeps the resume line that supports it, and reasons without one are dropped. Not yet shown in the recruiter ranking.
+- **Matching module**: semantic comparison and precision@5, tested with stand-in vectors.
+- **Evaluation script and format** (`scripts/eval-extraction.mjs`, `eval/README.md`). No hand-labelled resumes yet, so no accuracy figure exists.
+- **Versioned prompts** in `src/core/prompts/`.
 
-1. **LLM extraction.** The AI fills in a fixed form, for example `{ "skills": [...], "years": 3, "degree": null }`. The app checks that only allowed fields are present and the values are valid. If the answer is broken, the rules are used.
-   - **Extraction check:** compare both methods on about 30 resumes labelled by hand, and count the mistakes.
-2. **Grounded tailoring.** A rewritten bullet is accepted only if every fact in it appears in the original. The candidate accepts or rejects each bullet separately.
-   - **Score guard:** a rewrite cannot lower the resume's score.
-3. **Semantic matching.** Embeddings find matches when keywords are weak. Measured by precision@5: of the top five candidates, how many a person also rates as good fits.
-4. **Citations.** Every reason points to the resume line that supports it. A reason without a source is dropped.
-
-### Models
-
-- **Embedding model:** `bge-small-en-v1.5`, with `all-MiniLM-L6-v2` as the fallback. Runs in the browser, downloads once, and runs when a resume is saved. Vectors are stored encrypted.
-- **LLM:** the provider the user chooses, using the user's own key.
-- **API key:** stored encrypted with the passphrase.
-
-### Where the work runs
-
-- The browser does reading, scoring, export and the embedding model. No server.
-- AI calls go straight from the browser to the chosen provider. The app waits up to 12 seconds, then falls back to the rules.
-- No rented servers, no vector database, no orchestration framework.
-
-### LLMOps
-
-- Prompts are versioned files in the repo.
-- An evaluation script runs on every prompt or model change. A change that lowers accuracy is reverted.
-- Guardrail counts are kept locally. Nothing is sent out.
-- A model card records the model, the date, known failure cases and what data is sent.
-- No hosted monitoring.
-
-### Proposal
-
-- A 10-section PDF due 29 Dec 2026, submitted via Google Form. Its scoring figures come from synthetic labels and are marked as such.
-
-### Test data
-
-- 70 synthetic resumes in the "Shortgrain test data" folder on Google Drive are kept for testing. They do not measure accuracy; the extraction check needs hand-labelled resumes.
+**Not built yet**
+- The in-browser embedding model (`bge-small-en-v1.5`, with `all-MiniLM-L6-v2` as the fallback). It has to be downloaded, measured and tested in a browser first.
+- Citations in the recruiter ranking.
+- Skill extraction for recruiter batches.
+- Hand-labelled evaluation set (about 30 resumes, written by a person).
 
 ## Known limits
 

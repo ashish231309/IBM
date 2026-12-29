@@ -33,6 +33,8 @@ export function defaults() {
 }
 
 export const get = () => state;
+// True only while the lock is open, which is the only time the AI key can be saved.
+export const hasKey = () => !!key;
 export const subscribe = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
 const notify = () => listeners.forEach((fn) => fn());
 
@@ -68,7 +70,9 @@ async function write() {
   if (state.settings.passphraseOn && key) {
     store.writeStored(await store.encryptState(state, key, salt));
   } else {
-    store.writeStored({ v: 1, enc: false, state });
+    // Without the passphrase lock, the AI key is never written to storage.
+    const copy = { ...state, settings: { ...state.settings, ai: { ...state.settings.ai, apiKey: '' } } };
+    store.writeStored({ v: 1, enc: false, state: copy });
   }
 }
 
@@ -109,7 +113,7 @@ export async function skipPassphrase() {
 export async function turnOffPassphrase() {
   key = null;
   salt = null;
-  update((s) => { s.settings.passphraseOn = false; });
+  update((s) => { s.settings.passphraseOn = false; s.settings.ai = { ...s.settings.ai, apiKey: '', enabled: false }; });
   await write();
 }
 

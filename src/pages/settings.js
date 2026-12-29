@@ -15,10 +15,10 @@ export function settingsPage() {
       <h2 id="s-pass">Passphrase</h2>
       <p>A passphrase scrambles your saved data in this browser. Without it, anyone using this computer can open the data.</p>
       <label class="switch-row">
-        <span class="switch"><input type="checkbox" data-change="passphraseToggle" ${s.settings.passphraseOn ? 'checked' : ''} aria-describedby="pass-h"><span class="track"></span></span>
+        <span class="switch"><input type="checkbox" data-change="passphraseToggle" ${S.hasKey() ? 'checked' : ''} aria-describedby="pass-h"><span class="track"></span></span>
         <span><strong>Lock my data with a passphrase</strong> <span class="hint">(recommended to turn on)</span><br><span id="pass-h" class="hint">We cannot recover a forgotten passphrase.</span></span>
       </label>
-      ${s.settings.passphraseOn ? '' : `<form class="stack" data-submit="setPass">
+      ${S.hasKey() ? '' : `<form class="stack" data-submit="setPass">
         <label>New passphrase (8 characters or more)<input name="pass" type="password" minlength="8" required autocomplete="new-password"></label>
         <label>Type it again<input name="pass2" type="password" minlength="8" required autocomplete="new-password"></label>
         <div><button class="btn primary" type="submit">Turn on passphrase</button></div>
@@ -27,7 +27,7 @@ export function settingsPage() {
 
     <section class="card stack" aria-labelledby="s-ai">
       <h2 id="s-ai">Optional AI tips</h2>
-      <p>Tips work without a key. With your own key, you get one extra AI tip per resume. The request goes straight from this browser to the provider you choose. Only job title, missing skills, years and degrees are sent. Never your name, contact details or resume text.</p>
+      <p>Tips work without a key. With your own key, the AI features send data straight from this browser to the provider you choose: a tip request sends the job title, missing skills, years and degrees; importing with AI sends your resume text with names and contact details removed; rewriting a line sends that one line. Each AI reply is checked in this browser before you see it. Never your name or contact details. Resume text.</p>
       <form class="stack" data-submit="saveAi">
         <a class="keylink" href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">Create an API key (opens the provider's site)</a>
         <label>API key<input name="apiKey" type="password" autocomplete="off" value="${esc(ai.apiKey)}" placeholder="Paste your key"></label>
@@ -36,7 +36,8 @@ export function settingsPage() {
         <label class="check"><input type="checkbox" name="enabled" ${ai.enabled ? 'checked' : ''}> Use AI tips when a key is saved</label>
         <div class="row gap wrap"><button class="btn primary" type="submit">Save</button><button class="btn" type="button" data-action="removeKey">Remove key</button></div>
       </form>
-      <p class="hint">The key is stored in this browser${s.settings.passphraseOn ? ', inside the passphrase lock' : ' without the passphrase lock'}. It is never shown to other people or sent anywhere except your chosen provider.</p>
+      <p class="hint">Local counts, never sent: AI rewrites shown ${s.aiStats?.shown || 0}, blocked by the checks ${s.aiStats?.blocked || 0}, fell back to rules ${s.aiStats?.fallbacks || 0}.</p>
+      <p class="hint">${S.hasKey() ? 'The key is stored in this browser, inside the passphrase lock. It is never shown to other people or sent anywhere except your chosen provider.' : 'A key can be saved only while the passphrase lock is on. Turn it on above, then save the key.'}</p>
     </section>
 
     <section class="card stack" aria-labelledby="s-rec">
@@ -70,6 +71,10 @@ register({
   },
   'submit:saveAi': (form) => {
     const f = form;
+    if (f.apiKey.value.trim() && !S.hasKey()) {
+      toast('Turn on the passphrase lock first. An AI key is saved only inside the lock.');
+      return;
+    }
     S.update((s) => {
       s.settings.ai = {
         apiKey: f.apiKey.value.trim(),

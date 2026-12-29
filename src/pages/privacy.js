@@ -17,7 +17,7 @@ export function privacyPage() {
     </section>
     <section class="card stack">
       <h2>3. Optional AI key</h2>
-      <p>If you add a key, each AI tip request goes straight from your browser to the provider you chose. It holds only the job title, missing skills, years and degrees. Your name, contact details and resume text are not sent. Without a key, all tips are rule-based and work offline.</p>
+      <p>If you add a key, AI requests go straight from your browser to the provider you chose, and nowhere else. A tip sends only the job title, missing skills, years and degrees. Importing with AI sends your resume text with names, email addresses, phone numbers and links removed. Rewriting a line sends that one line and the job title. Every AI reply is checked in your browser before you see it. The key is saved only inside the passphrase lock. Without a key, everything runs on rules and works offline.
     </section>
     <section class="card stack">
       <h2>4. Scores support judgment</h2>

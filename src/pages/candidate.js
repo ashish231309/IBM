@@ -10,7 +10,10 @@ import { scoreBatch } from '../core/match.js';
 import { candidateTips, practiceQuestions } from '../core/advice.js';
 import { emptyProfile, importResume, jdSuggestions, toLines, checkProfile } from '../core/builder.js';
 import { renderPDF, renderDOCX } from '../core/export.js';
-import { askAssistant, buildPrompt } from '../core/llm.js';
+import { askAssistant, askJSON, buildPrompt } from '../core/llm.js';
+import { extractSkills } from '../core/ai-extract.js';
+import { checkRewrite, scoreGuard } from '../core/ai-ground.js';
+import { TAILOR_PROMPT } from '../core/prompts/tailor.v1.js';
 import { fileToText } from '../ingest.js';
 
 const jobAnalysis = (s) => (s.me.job && s.me.job.trim().length > 40 ? analyzeJD(s.me.job) : null);
@@ -106,6 +109,30 @@ function readForm(prev) {
   };
 }
 
+// Local counts only. They are never sent anywhere.
+const bump = (k) => S.update((s) => {
+  const a = s.aiStats || { shown: 0, blocked: 0, fallbacks: 0 };
+  s.aiStats = { ...a, [k]: (a[k] || 0) + 1 };
+});
+
+const resumeText = (p) => toLines(p).map((l) => l.text).join('\n');
+
+// Suggested rewrite card. A blocked rewrite shows the reason, never the text.
+function tailorCard(t) {
+  if (t.blocked) {
+    return `<section class="card stack" aria-live="polite"><h2>Rewrite not shown</h2><p>${esc(t.blocked)}</p>
+      <div><button class="btn small" data-action="rejectRewrite">Close</button></div></section>`;
+  }
+  const score = t.score ? `<p class="hint">Job match score: ${t.score.before} before, ${t.score.after} after.</p>` : '';
+  return `<section class="card stack" aria-live="polite" aria-labelledby="tl-h">
+    <h2 id="tl-h">Suggested rewrite</h2>
+    <p class="hint">Original</p><p>${esc(t.original)}</p>
+    <p class="hint">Rewrite. Every number and skill in it also appears in your original line.</p><p>${esc(t.rewrite)}</p>
+    ${score}
+    <div class="row gap wrap"><button class="btn small primary" data-action="acceptRewrite">Use this line</button><button class="btn small" data-action="rejectRewrite">Keep my line</button></div>
+  </section>`;
+}
+
 const field = (id, label, value, type = 'text') => `<label>${label}<input id="${id}" type="${type}" value="${esc(value)}"></label>`;
 
 export function builderPage(m, ctx) {
@@ -116,11 +143,13 @@ export function builderPage(m, ctx) {
   const lines = toLines(p);
   const { warnings, words } = checkProfile(p);
   const exp = ui.builderExport;
+  const aiOn = !!(s.settings.ai.enabled && s.settings.ai.apiKey);
 
   const roles = p.experience.map((e, i) => `<fieldset class="role">
       <legend>Role ${i + 1}</legend>
       <div class="grid-2col">${field(`x${i}_title`, 'Job title', e.title)}${field(`x${i}_company`, 'Company', e.company)}${field(`x${i}_dates`, 'Dates (for example Jan 2021 – Mar 2023)', e.dates)}</div>
       <label>Achievements, one per line<textarea id="x${i}_bullets" rows="4">${esc((e.bullets || []).join('\n'))}</textarea></label>
+      ${aiOn && (e.bullets || []).some((b) => b.trim()) ? `<div class="row gap wrap">${(e.bullets || []).map((b, j) => (b.trim() ? `<button class="btn small" data-action="suggestRewrite" data-role="${i}" data-index="${j}">Suggest rewrite for line ${j + 1}</button>` : '')).join('')}</div>` : ''}
       <label class="check"><input type="checkbox" id="x${i}_on" data-change="builderInclude" ${e.include !== false ? 'checked' : ''}> Include this role in the download</label>
       <div><button class="btn small danger" data-action="removeRole" data-index="${i}">Remove role</button></div>
     </fieldset>`).join('');
@@ -163,6 +192,7 @@ export function builderPage(m, ctx) {
           ${sugg.map((x) => `<div class="sugg"><p>${esc(x.question)}</p><div class="row gap"><button class="btn small primary" data-action="acceptSkill" data-skill="${esc(x.skill)}">Yes, add it</button><button class="btn small" data-action="rejectSkill" data-skill="${esc(x.skill)}">No</button></div></div>`).join('')}`
         : '<p class="hint">No missing keywords. Nice work.</p>'}
         </section>
+        ${ui.tailor ? tailorCard(ui.tailor) : ''}
         ${warnings.length ? `<section class="card coral stack" aria-live="polite"><h2>Before you export</h2><ul class="reasons">${warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></section>` : ''}
         <section class="card stack" aria-labelledby="pv-h">
           <h2 id="pv-h">Preview</h2>
@@ -224,11 +254,80 @@ register({
     render();
   },
 
-  importMe: () => {
+  importMe: async () => {
     const s = S.get();
     if (!s.me.resume.trim()) { toast('Save a resume on the home page first.'); return; }
-    S.update((b) => { b.builder.profile = importResume(b.me.resume); b.builder.decisions = {}; });
-    toast('Copied from your saved resume. Check every line.');
+    const rules = importResume(s.me.resume);
+    let profile = rules;
+    let msg = 'Copied from your saved resume. Check every line.';
+    const ai = s.settings.ai;
+    if (ai.enabled && ai.apiKey) {
+      toast('Reading your resume with AI…');
+      const out = await extractSkills({ raw: s.me.resume, ai });
+      if (out.source === 'ai') {
+        profile = { ...rules, skills: [...new Set([...out.skills, ...rules.skills])] };
+        msg = `AI found ${out.skills.length} skills.${out.dropped ? ` ${out.dropped} not found in your text were dropped.` : ''} Check every line.`;
+      } else {
+        bump('fallbacks');
+        msg = `AI unavailable (${out.reason}). Rule-based import used. Check every line.`;
+      }
+    }
+    ui.tailor = null;
+    S.update((b) => { b.builder.profile = profile; b.builder.decisions = {}; });
+    toast(msg);
+  },
+  suggestRewrite: async (el) => {
+    const s = S.get();
+    const ai = s.settings.ai;
+    if (!(ai.enabled && ai.apiKey)) { toast('Turn on AI tips in Settings and save a key first.'); return; }
+    const p = readForm(s.builder.profile);
+    const ri = Number(el.dataset.role);
+    const bi = Number(el.dataset.index);
+    const bullet = p.experience[ri]?.bullets?.[bi];
+    if (!bullet) { toast('That line is empty.'); return; }
+    const jobA = jobAnalysis(s);
+    const eff = jobA ? effectiveSkills({ analysis: jobA }) : { must: [], nice: [] };
+    toast('Asking your AI provider…');
+    const answer = await askJSON({
+      baseUrl: ai.baseUrl, apiKey: ai.apiKey, model: ai.model,
+      system: TAILOR_PROMPT.system,
+      prompt: TAILOR_PROMPT.build({ bullet, jobTitle: jobA?.title, keywords: [...eff.must, ...eff.nice].slice(0, 12) }),
+    });
+    const rewrite = typeof answer?.rewrite === 'string' ? answer.rewrite.trim() : '';
+    if (!rewrite || rewrite.length > 300) { bump('blocked'); ui.tailor = { blocked: 'No usable rewrite came back in time. Your line is unchanged.' }; render(); return; }
+    const check = checkRewrite(bullet, rewrite);
+    if (!check.ok) { bump('blocked'); ui.tailor = { blocked: `The rewrite adds ${check.problems.join(', ')}, which is not in your original line. It was not shown.` }; render(); return; }
+    let score = null;
+    if (jobA) {
+      const next = structuredClone(p);
+      next.experience[ri].bullets[bi] = rewrite;
+      const before = matchFor(resumeText(p), jobA)?.match;
+      const after = matchFor(resumeText(next), jobA)?.match;
+      if (!scoreGuard(before, after)) { bump('blocked'); ui.tailor = { blocked: `The rewrite would lower the job match from ${before} to ${after}. It was not shown.` }; render(); return; }
+      score = { before, after };
+    }
+    bump('shown');
+    ui.tailor = { role: ri, index: bi, original: bullet, rewrite, score };
+    render();
+  },
+  acceptRewrite: () => {
+    const t = ui.tailor;
+    if (!t || !t.rewrite) return;
+    let changed = false;
+    S.update((b) => {
+      const p = readForm(b.builder.profile);
+      if (p.experience[t.role]?.bullets?.[t.index] === t.original) {
+        p.experience[t.role].bullets[t.index] = t.rewrite;
+        changed = true;
+      }
+      b.builder.profile = p;
+    });
+    ui.tailor = null;
+    toast(changed ? 'Line updated. Check it reads right.' : 'That line changed since the suggestion. Ask again.');
+  },
+  rejectRewrite: () => {
+    ui.tailor = null;
+    render();
   },
   addRole: () => {
     S.update((b) => { b.builder.profile = readForm(b.builder.profile); b.builder.profile.experience.push({ title: '', company: '', dates: '', bullets: [] }); });
