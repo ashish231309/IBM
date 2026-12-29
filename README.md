@@ -40,7 +40,7 @@ npm run preview    # serve dist/ locally
 | Motion | `src/motion.js` | Smooth scrolling with Lenis, spotlight and magnetic hover (mouse only), scroll reveal, count-up numbers, reading progress bar, cross-fade between pages where supported. A frame-time check turns the heavier extras off on slow machines (class `lite`). Reduced-motion users get none of it. |
 | UI | `src/app.js`, `src/pages/*.js`, `src/styles.css` | Hash-based routing, no framework. The colour-block design uses a deep green base, off-white, lime, coral, and 2px outlines. |
 
-Heavy libraries (PDF reading, DOCX reading, PDF and DOCX writing) load only when used, so the first page loads quickly on low-end laptops. The main bundle is about 110 KB before gzip (about 36 KB gzipped), plus about 18 KB of CSS.
+Heavy libraries (PDF reading, DOCX reading, PDF and DOCX writing) load only when used, so the first page loads quickly on slower devices. The main bundle is about 110 KB before gzip (about 36 KB gzipped), plus about 18 KB of CSS.
 
 ## Privacy
 

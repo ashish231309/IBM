@@ -278,7 +278,7 @@ table.rank small { color: var(--muted); }
   .block { min-height: 0; }
 }
 
-/* Motion. Only transform and opacity animate, so it stays smooth on low-end laptops.
+/* Motion. Only transform and opacity animate, so it stays smooth on slower devices.
    Page entrances run once per page change (the #app class is set in app.js), not on every re-render.
    Fill mode is "backwards" so the toast fade-out and other later transitions are not overridden. */
 @keyframes sg-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
@@ -369,7 +369,7 @@ input:focus, textarea:focus, select:focus { box-shadow: 0 0 0 4px rgba(212, 255,
 /* Page changes that the browser cross-fades (View Transitions API). */
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.38s; animation-timing-function: var(--ease-out); }
 
-/* Slow machines: heavier extras are switched off by JS (class "lite"). */
+/* Slower devices: heavier extras are switched off by JS (class "lite"). */
 .lite .btn, .lite .pill { translate: none; }
 .lite .card::after, .lite .block::after, .lite .kpi::after { display: none; }
 .lite .fine .card:hover { transform: none; }
