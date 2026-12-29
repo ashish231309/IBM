@@ -44,3 +44,40 @@ test('checkProfile warns about missing essentials', () => {
   assert.ok(warnings.some((w) => w.includes('name')));
   assert.ok(warnings.some((w) => w.includes('email or phone')));
 });
+
+test('a summary can be left out of the download but its text is kept', () => {
+  const p = importResume(RESUME);
+  assert.ok(toLines(p).some((l) => l.text === 'SUMMARY'), 'included by default');
+  p.includeSummary = false;
+  assert.ok(!toLines(p).some((l) => l.text === 'SUMMARY'), 'left out when switched off');
+  assert.equal(p.summary, 'Recruiter for tech roles.', 'text is not deleted');
+});
+
+test('switched-off roles and education are left out, the others stay', () => {
+  const p = importResume(RESUME);
+  p.experience.push({ title: 'Old job', company: 'Bar', dates: '2010', bullets: ['Did a thing'], include: false });
+  p.education.push({ degree: 'Diploma', school: 'X', year: '2005', include: false });
+  const text = toLines(p).map((l) => l.text).join('\n');
+  assert.ok(text.includes('Recruiter, Foo'));
+  assert.ok(!text.includes('Old job'));
+  assert.ok(!text.includes('Diploma'));
+  assert.ok(text.includes('MBA 2019'));
+});
+
+test('skills and certifications follow their own switches', () => {
+  const p = importResume(RESUME);
+  p.certifications = ['SHRM-CP'];
+  assert.ok(toLines(p).some((l) => l.text === 'SKILLS'));
+  p.includeSkills = false;
+  p.includeCerts = false;
+  const text = toLines(p).map((l) => l.text).join('\n');
+  assert.ok(!text.includes('SKILLS'));
+  assert.ok(!text.includes('SHRM-CP'));
+});
+
+test('a new profile includes every section by default', () => {
+  const e = emptyProfile();
+  assert.equal(e.includeSummary, true);
+  assert.equal(e.includeSkills, true);
+  assert.equal(e.includeCerts, true);
+});

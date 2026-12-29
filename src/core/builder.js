@@ -7,7 +7,11 @@ import { extractResume, skillPresent } from './extract.js';
 import { effectiveSkills } from './jd.js';
 
 export function emptyProfile() {
-  return { name: '', email: '', phone: '', location: '', headline: '', summary: '', skills: [], experience: [], education: [], certifications: [] };
+  // The include flags decide what the download contains. Text is never deleted when a flag is off.
+  return {
+    name: '', email: '', phone: '', location: '', headline: '', summary: '', skills: [], experience: [], education: [], certifications: [],
+    includeSummary: true, includeSkills: true, includeCerts: true,
+  };
 }
 
 // Build a starting profile from an existing resume. Everything is copied, nothing is rewritten.
@@ -55,21 +59,23 @@ export function toLines(p) {
   const contact = [p.email, p.phone, p.location].filter(Boolean).join('  |  ');
   if (contact) out.push({ t: 'contact', text: contact });
   if (p.headline) out.push({ t: 'p', text: p.headline });
-  if (p.summary) { out.push({ t: 'h', text: 'SUMMARY' }); out.push({ t: 'p', text: p.summary }); }
-  if (p.skills.length) { out.push({ t: 'h', text: 'SKILLS' }); out.push({ t: 'p', text: p.skills.join(', ') }); }
-  if (p.experience.length) {
+  if (p.summary && p.includeSummary !== false) { out.push({ t: 'h', text: 'SUMMARY' }); out.push({ t: 'p', text: p.summary }); }
+  if (p.skills.length && p.includeSkills !== false) { out.push({ t: 'h', text: 'SKILLS' }); out.push({ t: 'p', text: p.skills.join(', ') }); }
+  const roles = p.experience.filter((e) => e.include !== false);
+  if (roles.length) {
     out.push({ t: 'h', text: 'EXPERIENCE' });
-    for (const e of p.experience) {
+    for (const e of roles) {
       const head = [e.title, e.company].filter(Boolean).join(', ');
       if (head || e.dates) out.push({ t: 'role', text: [head, e.dates].filter(Boolean).join('  ·  ') });
       for (const b of e.bullets) if (b.trim()) out.push({ t: 'bullet', text: b.trim() });
     }
   }
-  if (p.education.length) {
+  const schools = p.education.filter((e) => e.include !== false);
+  if (schools.length) {
     out.push({ t: 'h', text: 'EDUCATION' });
-    for (const e of p.education) out.push({ t: 'role', text: [e.degree, e.school, e.year].filter(Boolean).join(', ') });
+    for (const e of schools) out.push({ t: 'role', text: [e.degree, e.school, e.year].filter(Boolean).join(', ') });
   }
-  if (p.certifications.length) { out.push({ t: 'h', text: 'CERTIFICATIONS' }); out.push({ t: 'p', text: p.certifications.join(', ') }); }
+  if (p.certifications.length && p.includeCerts !== false) { out.push({ t: 'h', text: 'CERTIFICATIONS' }); out.push({ t: 'p', text: p.certifications.join(', ') }); }
   return out;
 }
 

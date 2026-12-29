@@ -57,6 +57,16 @@ Scores support human judgment. They do not make hiring decisions.
 
 Test data used for manual and evaluation work is synthetic. It is kept outside the repository.
 
+## Planned
+
+Not built yet. Recorded here so the decisions are kept.
+
+- **Embedding matching (optional).** First try `bge-small-en-v1.5` (about 34 MB quantized, 384-dimensional vectors). If it is too slow on a low-end laptop, switch to `all-MiniLM-L6-v2` (about 23 MB quantized). It runs in the browser only after an explicit click, and the privacy notice will list the one-time model download from Hugging Face.
+- **Score guard for tailoring and building.** A rewrite is accepted only if the score does not fall and every fact from the original resume is kept.
+- **LLM-based extraction and grounded tailoring**, through the user's own API key, with the rule-based path as the fallback.
+- **Citations on every reason** shown to recruiters.
+- **AI-written summary.** Today the summary is written by the candidate. A generated draft could be offered later, for the candidate to edit and accept.
+
 ## Known limits
 
 - Scores are explainable rules, not a trained model. They rank wording and skills; they do not measure ability.

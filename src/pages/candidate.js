@@ -85,19 +85,24 @@ function readForm(prev) {
   const v = (id) => document.getElementById(id)?.value ?? '';
   const list = (t) => t.split(',').map((x) => x.trim()).filter(Boolean);
   const lines = (t) => t.split('\n').map((x) => x.trim()).filter(Boolean);
+  // Include checkboxes. A missing checkbox keeps the previous value.
+  const on = (id, fallback) => { const el = document.getElementById(id); return el ? el.checked : fallback; };
   const experience = [];
   for (let i = 0; document.getElementById(`x${i}_title`); i++) {
-    experience.push({ title: v(`x${i}_title`).trim(), company: v(`x${i}_company`).trim(), dates: v(`x${i}_dates`).trim(), bullets: lines(v(`x${i}_bullets`)) });
+    experience.push({ title: v(`x${i}_title`).trim(), company: v(`x${i}_company`).trim(), dates: v(`x${i}_dates`).trim(), bullets: lines(v(`x${i}_bullets`)), include: on(`x${i}_on`, prev.experience?.[i]?.include !== false) });
   }
   const education = [];
   for (let i = 0; document.getElementById(`e${i}_degree`); i++) {
-    education.push({ degree: v(`e${i}_degree`).trim(), school: v(`e${i}_school`).trim(), year: v(`e${i}_year`).trim() });
+    education.push({ degree: v(`e${i}_degree`).trim(), school: v(`e${i}_school`).trim(), year: v(`e${i}_year`).trim(), include: on(`e${i}_on`, prev.education?.[i]?.include !== false) });
   }
   return {
     ...prev,
     name: v('f_name').trim(), email: v('f_email').trim(), phone: v('f_phone').trim(), location: v('f_location').trim(),
     headline: v('f_headline').trim(), summary: v('f_summary').trim(), skills: list(v('f_skills')), certifications: list(v('f_certs')),
     experience, education,
+    includeSummary: on('f_incSummary', prev.includeSummary !== false),
+    includeSkills: on('f_incSkills', prev.includeSkills !== false),
+    includeCerts: on('f_incCerts', prev.includeCerts !== false),
   };
 }
 
@@ -116,11 +121,13 @@ export function builderPage(m, ctx) {
       <legend>Role ${i + 1}</legend>
       <div class="grid-2col">${field(`x${i}_title`, 'Job title', e.title)}${field(`x${i}_company`, 'Company', e.company)}${field(`x${i}_dates`, 'Dates (for example Jan 2021 – Mar 2023)', e.dates)}</div>
       <label>Achievements, one per line<textarea id="x${i}_bullets" rows="4">${esc((e.bullets || []).join('\n'))}</textarea></label>
+      <label class="check"><input type="checkbox" id="x${i}_on" data-change="builderInclude" ${e.include !== false ? 'checked' : ''}> Include this role in the download</label>
       <div><button class="btn small danger" data-action="removeRole" data-index="${i}">Remove role</button></div>
     </fieldset>`).join('');
   const edus = p.education.map((e, i) => `<fieldset class="role">
       <legend>Education ${i + 1}</legend>
       <div class="grid-2col">${field(`e${i}_degree`, 'Degree', e.degree)}${field(`e${i}_school`, 'School or college', e.school)}${field(`e${i}_year`, 'Year', e.year)}</div>
+      <label class="check"><input type="checkbox" id="e${i}_on" data-change="builderInclude" ${e.include !== false ? 'checked' : ''}> Include this in the download</label>
       <div><button class="btn small danger" data-action="removeEdu" data-index="${i}">Remove</button></div>
     </fieldset>`).join('');
 
@@ -134,15 +141,18 @@ export function builderPage(m, ctx) {
         <section class="card stack"><h2>Your details</h2>
           <div class="grid-2col">${field('f_name', 'Full name', p.name)}${field('f_email', 'Email', p.email, 'email')}${field('f_phone', 'Phone', p.phone)}${field('f_location', 'City, state', p.location)}</div>
           ${field('f_headline', 'Headline (optional, for example "Recruiter, technology hiring")', p.headline)}
-          <label>Summary (two lines)<textarea id="f_summary" rows="3">${esc(p.summary)}</textarea></label>
+          <label>Summary (two lines, optional)<textarea id="f_summary" rows="3">${esc(p.summary)}</textarea></label>
+          <label class="check"><input type="checkbox" id="f_incSummary" data-change="builderInclude" ${p.includeSummary !== false ? 'checked' : ''}> Include the summary in the download (your text is kept either way)</label>
           <label>Skills, comma separated<input id="f_skills" value="${esc(p.skills.join(', '))}"></label>
+          <label class="check"><input type="checkbox" id="f_incSkills" data-change="builderInclude" ${p.includeSkills !== false ? 'checked' : ''}> Include skills in the download</label>
         </section>
         <section class="card stack"><h2>Experience</h2>${roles || '<p class="hint">No roles yet.</p>'}
           <div><button class="btn small" data-action="addRole">Add role</button></div></section>
         <section class="card stack"><h2>Education</h2>${edus || '<p class="hint">No education yet.</p>'}
           <div><button class="btn small" data-action="addEdu">Add education</button></div></section>
         <section class="card stack"><h2>Certifications (optional)</h2>
-          <label>Comma separated<input id="f_certs" value="${esc(p.certifications.join(', '))}"></label></section>
+          <label>Comma separated<input id="f_certs" value="${esc(p.certifications.join(', '))}"></label>
+          <label class="check"><input type="checkbox" id="f_incCerts" data-change="builderInclude" ${p.includeCerts !== false ? 'checked' : ''}> Include certifications in the download</label></section>
         <div class="row gap"><button class="btn" data-action="saveDraft">Save draft</button>${s.builder.savedAt ? `<span class="hint">Draft saved ${esc(new Date(s.builder.savedAt).toLocaleTimeString('en-IN', { timeStyle: 'short' }))}</span>` : ''}</div>
       </div>
       <div class="stack">
@@ -161,6 +171,7 @@ export function builderPage(m, ctx) {
         </section>
         <section class="card stack" aria-labelledby="ex-h">
           <h2 id="ex-h">Download</h2>
+          <p class="hint">The preview shows exactly what the file will contain. Switch off anything you do not want included.</p>
           <label class="check"><input type="checkbox" data-change="exportPick" data-key="pdf" ${exp.pdf ? 'checked' : ''}> PDF</label>
           <label class="check"><input type="checkbox" data-change="exportPick" data-key="docx" ${exp.docx ? 'checked' : ''}> Word (DOCX)</label>
           <div><button class="btn primary" data-action="exportResume">Download resume</button></div>
@@ -271,5 +282,7 @@ register({
   },
 }, {
   exportPick: (el) => { ui.builderExport = { ...ui.builderExport, [el.dataset.key]: el.checked }; render(); },
+  // Any include checkbox: re-read the whole form, so typed text and the other flags are kept.
+  builderInclude: () => S.update((b) => { b.builder.profile = readForm(b.builder.profile); }),
 });
 
