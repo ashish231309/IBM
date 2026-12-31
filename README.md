@@ -59,7 +59,7 @@ Test data used for manual and evaluation work is synthetic. It is kept outside t
 
 ## AI features
 
-Every AI feature is optional. Without a key, the app works on rules and offline. The key is saved only inside the passphrase lock. See `MODEL_CARD.md` for what is sent and the known limits.
+Every AI feature is optional. Without a key, the app works on rules and offline. The key is saved only inside the passphrase lock. The privacy notice (`#/privacy` in the app) lists what is sent and when.
 
 **Built**
 - **Skill extraction on import** (candidate builder). The AI fills in a fixed form. The app checks the form and keeps only skills that appear in the resume. Otherwise the rules are used.
