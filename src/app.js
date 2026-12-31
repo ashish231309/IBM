@@ -3,6 +3,7 @@ import * as S from './state.js';
 import { esc, MARK, toast, confirmDialog } from './ui/dom.js';
 import { scoreAsync } from './scoring.js';
 import { effectiveSkills } from './core/jd.js';
+import { meaningMatches } from './core/meaning.js';
 import { landing } from './pages/landing.js';
 import { initMotion, afterRender, prefersReducedMotion } from './motion.js';
 import { recruiterHome, recruiterDetail, recruiterCompare } from './pages/recruiter.js';
@@ -31,17 +32,27 @@ export function rankings(cb) {
   const s = S.get();
   const job = s.jobs.find((j) => j.id === s.activeJobId);
   const eff = job ? effectiveSkills(job) : null;
-  const key = JSON.stringify([job?.id, eff, s.candidates.map((c) => c.id), s.settings.weights, s.settings.hardFilter]);
+  const key = JSON.stringify([job?.id, eff, s.candidates.map((c) => c.id), s.settings.weights, s.settings.hardFilter, s.settings.meaningMatch]);
   if (key !== ui.resultsKey) {
     ui.resultsKey = key;
     ui.results = null;
     if (!job || s.candidates.length === 0) { ui.results = []; return ui.results; }
-    scoreAsync({
+    const payload = {
       jd: { ...eff, text: job.analysis?.text || job.text || '' },
       candidates: s.candidates.map((c) => ({ id: c.id, redacted: c.redacted, years: c.years, degrees: c.degrees, skills: c.skills })),
       weights: s.settings.weights,
       hardFilter: s.settings.hardFilter,
-    }).then((res) => { ui.results = res; render(); }).catch((e) => { ui.results = []; toast(`Scoring failed: ${e.message}`); render(); });
+    };
+    const run = (semantic) => scoreAsync({ ...payload, semantic })
+      .then((res) => { ui.results = res; render(); })
+      .catch((e) => { ui.results = []; toast(`Scoring failed: ${e.message}`); render(); });
+    if (!s.settings.meaningMatch) { run(null); return ui.results; }
+    // Meaning matching is optional. If the model cannot load, keyword matching is used and the user is told why.
+    meaningMatches({ jd: payload.jd, candidates: payload.candidates, onStatus: (m) => toast(m) })
+      .then((semantic) => run(semantic), (e) => {
+        toast('Meaning matching is unavailable right now: the model could not be loaded. Keyword matching is used. Check your connection and try again.');
+        run(null);
+      });
   }
   return ui.results;
 }

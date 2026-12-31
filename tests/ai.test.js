@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validateExtraction, extractSkills } from '../src/core/ai-extract.js';
 import { checkRewrite, scoreGuard } from '../src/core/ai-ground.js';
-import { citeReasons } from '../src/core/ai-cite.js';
+import { sourceLineFor } from '../src/core/ai-cite.js';
 import { bestSemanticMatch, precisionAtK } from '../src/core/ai-semantic.js';
 import { askJSON } from '../src/core/llm.js';
 
@@ -74,13 +74,10 @@ test('score guard: a rewrite may not lower the score', () => {
   assert.equal(scoreGuard(null, 58), false, 'no score, no proof');
 });
 
-test('citations: a reason keeps its source line, a reason without one is dropped', () => {
+test('citations: a skill keeps the line it was found in; no line means no citation', () => {
   const lines = ['Used MS Excel to track hiring', 'Skills: Excel, Sourcing'];
-  const out = citeReasons([
-    { text: 'Excel is listed', term: 'Excel' },
-    { text: 'C++ is listed', term: 'C++' },
-  ], lines);
-  assert.deepEqual(out, [{ text: 'Excel is listed', source: 'Used MS Excel to track hiring' }]);
+  assert.equal(sourceLineFor('Excel', lines), 'Used MS Excel to track hiring');
+  assert.equal(sourceLineFor('C++', lines), null);
 });
 
 const vec = (pairs) => {

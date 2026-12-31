@@ -46,6 +46,10 @@ export function settingsPage() {
         <span class="switch"><input type="checkbox" data-change="blindDefault" ${s.settings.blindMode ? 'checked' : ''}><span class="track"></span></span>
         <span><strong>Blind mode on by default</strong><br><span class="hint">Hides names and filenames, and shows anonymous labels such as Candidate A.</span></span>
       </label>
+      <label class="switch-row">
+        <span class="switch"><input type="checkbox" data-change="meaningToggle" ${s.settings.meaningMatch ? 'checked' : ''} aria-describedby="mm-h"><span class="track"></span></span>
+        <span><strong>Match skills by meaning (optional)</strong><br><span id="mm-h" class="hint">Finds a skill written in other words, such as "led recruiters" for "talent acquisition". The first use downloads a runtime file (about 28 MB) from this site and one model file from Hugging Face. Resume text is not sent anywhere; the model runs in this browser. Every match shows the line it came from. Keyword matching is used when this is off.</span></span>
+      </label>
     </section>
 
     <section class="card stack" aria-labelledby="s-data">
@@ -108,4 +112,5 @@ register({
     render();
   },
   blindDefault: (el) => { S.update((s) => { s.settings.blindMode = el.checked; }); },
+  meaningToggle: (el) => { S.update((s) => { s.settings.meaningMatch = el.checked; }); },
 });

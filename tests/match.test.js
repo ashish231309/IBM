@@ -59,3 +59,43 @@ test('the same input always gives the same ranking', () => {
   const b = scoreBatch({ jd, candidates: [strong, weak] });
   assert.deepEqual(a, b);
 });
+
+// ---- citations and meaning matches ----
+import { scoreBatch as scoreWithSem } from '../src/core/match.js';
+import { semanticSkillMatches } from '../src/core/ai-semantic.js';
+
+const CV = 'Asha Verma\nRecruiter\nUsed MS Excel to track hiring\nLed recruiters across three cities';
+const JD2 = { must: ['Excel', 'Talent Acquisition'], nice: [], minYears: 0, degrees: [], text: 'role' };
+
+test('every matched skill carries the resume line it was found in', () => {
+  const [r] = scoreWithSem({ jd: JD2, candidates: [{ id: 'a', redacted: CV, years: 3, degrees: [] }] });
+  assert.deepEqual(r.citations.map((c) => [c.skill, c.source, c.byMeaning]), [['Excel', 'Used MS Excel to track hiring', false]]);
+  assert.deepEqual(r.matched, ['Excel']);
+  assert.deepEqual(r.missingMust, ['Talent Acquisition']);
+});
+
+test('a meaning match counts as found, cites its line, and is labelled as such', () => {
+  const semantic = { a: new Map([['Talent Acquisition', { line: 'Led recruiters across three cities', score: 0.91 }]]) };
+  const [r] = scoreWithSem({ jd: JD2, candidates: [{ id: 'a', redacted: CV, years: 3, degrees: [] }], semantic });
+  assert.deepEqual(r.missingMust, []);
+  const ta = r.citations.find((c) => c.skill === 'Talent Acquisition');
+  assert.equal(ta.byMeaning, true);
+  assert.equal(ta.source, 'Led recruiters across three cities');
+  assert.ok(r.explanation.some((x) => x.includes('matched by meaning')));
+});
+
+test('without a semantic result, a skill with no line is not matched', () => {
+  const [r] = scoreWithSem({ jd: JD2, candidates: [{ id: 'a', redacted: 'Asha\nNo relevant words here at all', years: 0, degrees: [] }] });
+  assert.deepEqual(r.matched, []);
+  assert.equal(r.citations.length, 0);
+});
+
+test('semantic matching keeps only pairs at or above the threshold', async () => {
+  // Fake vectors: unit length, chosen so the first pair is close and the second is not.
+  const table = { 'Talent Acquisition': [1, 0], 'led recruiters': [0.96, 0.28], 'built payroll': [0, 1] };
+  const embed = async (texts) => texts.map((t) => Float32Array.from(table[t]));
+  const out = await semanticSkillMatches({ skills: ['Talent Acquisition'], lines: ['led recruiters', 'built payroll'], embed, threshold: 0.85 });
+  assert.equal(out.get('Talent Acquisition').line, 'led recruiters');
+  const none = await semanticSkillMatches({ skills: ['Talent Acquisition'], lines: ['built payroll'], embed, threshold: 0.85 });
+  assert.equal(none.size, 0);
+});

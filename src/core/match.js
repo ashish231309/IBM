@@ -1,7 +1,7 @@
 // Matching and ranking. Deterministic and explainable: every score is the weighted sum of four
 // components, each on a 0 to 1 scale. There is no hidden model. A TF-IDF cosine is the keyword component.
 import { tokenize, clamp } from './text.js';
-import { skillPresent } from './extract.js';
+import { sourceLineFor, sourceLines } from './ai-cite.js';
 
 export const DEFAULT_WEIGHTS = { skill: 50, keyword: 20, experience: 20, education: 10 };
 const KEYWORD_CEILING = 0.35; // TF-IDF cosine at or above this earns full keyword credit.
@@ -36,15 +36,29 @@ export function cosine(a, b) {
 
 // jd: { must[], nice[], minYears, degrees[], text, title }
 // candidates: [{ id, redacted, years, degrees[], skills[] }]
-export function scoreBatch({ jd, candidates, weights = DEFAULT_WEIGHTS, hardFilter = false }) {
+// semantic (optional): { [candidateId]: Map(skill -> { line, score }) } from meaning matching, run before scoring.
+// A skill counts as found only with a source line. Exact matches cite a line; meaning matches cite the closest line.
+function citeSkill(skill, lines, sem) {
+  const line = sourceLineFor(skill, lines);
+  if (line) return { skill, source: line, byMeaning: false };
+  const m = sem?.get(skill);
+  return m ? { skill, source: m.line, byMeaning: true, score: m.score } : null;
+}
+
+export function scoreBatch({ jd, candidates, weights = DEFAULT_WEIGHTS, hardFilter = false, semantic = null }) {
   const w = { ...DEFAULT_WEIGHTS, ...weights };
   const wsum = w.skill + w.keyword + w.experience + w.education || 1;
   const vecs = tfidfVectors([jd.text || '', ...candidates.map((c) => c.redacted || '')]);
   const jdVec = vecs[0];
 
   const results = candidates.map((c, i) => {
-    const mustFound = jd.must.filter((s) => skillPresent(c.redacted, s));
-    const niceFound = jd.nice.filter((s) => skillPresent(c.redacted, s));
+    const lines = sourceLines(c.redacted);
+    const sem = semantic ? semantic[c.id] : null;
+    const mustCites = jd.must.map((s) => citeSkill(s, lines, sem)).filter(Boolean);
+    const niceCites = jd.nice.map((s) => citeSkill(s, lines, sem)).filter(Boolean);
+    const mustFound = mustCites.map((x) => x.skill);
+    const niceFound = niceCites.map((x) => x.skill);
+    const byMeaning = [...mustCites, ...niceCites].filter((x) => x.byMeaning).length;
     const mustMissing = jd.must.filter((s) => !mustFound.includes(s));
     const niceMissing = jd.nice.filter((s) => !niceFound.includes(s));
     const mustRatio = jd.must.length ? mustFound.length / jd.must.length : null;
@@ -63,7 +77,7 @@ export function scoreBatch({ jd, candidates, weights = DEFAULT_WEIGHTS, hardFilt
 
     const raw = (w.skill * skill + w.keyword * keyword + w.experience * experience + w.education * education) / wsum;
     const filtered = hardFilter && mustMissing.length > 0;
-    const explanation = explain({ jd, c, mustFound, mustMissing, niceFound, experience, degreeOk, keyword, skill });
+    const explanation = explain({ jd, c, mustFound, mustMissing, niceFound, experience, degreeOk, keyword, skill, byMeaning });
     return {
       id: c.id,
       score: clamp(raw * 100),
@@ -76,6 +90,7 @@ export function scoreBatch({ jd, candidates, weights = DEFAULT_WEIGHTS, hardFilt
       niceMet: niceFound.length,
       niceTotal: jd.nice.length,
       matched: [...mustFound, ...niceFound],
+      citations: [...mustCites, ...niceCites],
       missingMust: mustMissing,
       missingNice: niceMissing,
       years: c.years || 0,
@@ -87,7 +102,7 @@ export function scoreBatch({ jd, candidates, weights = DEFAULT_WEIGHTS, hardFilt
   return results;
 }
 
-function explain({ jd, c, mustFound, mustMissing, niceFound, experience, degreeOk, keyword, skill }) {
+function explain({ jd, c, mustFound, mustMissing, niceFound, experience, degreeOk, keyword, skill, byMeaning = 0 }) {
   const out = [];
   if (!jd.must.length && !jd.nice.length) out.push('No skills were set for this job, so the skill score is neutral. Add must-haves to get a useful ranking.');
   else out.push(`Has ${mustFound.length} of ${jd.must.length} must-have skills${mustFound.length ? ': ' + mustFound.slice(0, 6).join(', ') : ''}.`);
@@ -95,6 +110,7 @@ function explain({ jd, c, mustFound, mustMissing, niceFound, experience, degreeO
   if (jd.nice.length) out.push(`Has ${niceFound.length} of ${jd.nice.length} nice-to-have skills.`);
   if (jd.minYears) out.push(`Experience: about ${c.years || 0} years against ${jd.minYears}+ asked for.`);
   if (jd.degrees?.length) out.push(degreeOk ? 'Education: a required degree was found.' : `Education: none of the required degrees (${jd.degrees.join(', ')}) was found.`);
+  if (byMeaning) out.push(`${byMeaning} skill${byMeaning > 1 ? 's were' : ' was'} matched by meaning, not exact wording. Check the cited line.`);
   out.push(keyword >= 0.6 ? 'Wording is close to the job description.' : keyword >= 0.3 ? 'Wording partly matches the job description.' : 'Wording differs from the job description.');
   return out;
 }

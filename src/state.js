@@ -22,6 +22,7 @@ export function defaults() {
       lockAsked: false, // true once the user has answered the passphrase question after picking a role
       weights: { ...DEFAULT_WEIGHTS },
       hardFilter: false,
+      meaningMatch: false, // optional: match skills by meaning with a small in-browser model (downloads once)
       ai: { enabled: false, apiKey: '', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini' },
     },
     jobs: [], // { id, title, text, analysis, edits: { addMust, addNice, remove } }

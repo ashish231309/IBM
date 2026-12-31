@@ -10,6 +10,7 @@ export function privacyPage() {
     <section class="card stack">
       <h2>1. What we store</h2>
       <p>Resumes, job descriptions, your settings and any AI key you add. All of it is saved in this browser only. There are no accounts, and nothing is uploaded to a Shortgrain server.</p>
+      <p>Two other downloads are optional. If you turn on "Match skills by meaning", your browser fetches a runtime file from this site and one model file from Hugging Face the first time. Those requests carry no resume text. The model then runs in your browser.</p>
     </section>
     <section class="card stack">
       <h2>2. What recruiters see</h2>

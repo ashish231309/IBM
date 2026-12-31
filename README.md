@@ -44,7 +44,7 @@ Heavy libraries (PDF reading, DOCX reading, PDF and DOCX writing) load only when
 
 ## Privacy
 
-- No server receives your files. The app makes no network requests except the optional AI calls to a provider you choose, with your own key.
+- No server receives your files. The app makes no network requests except the optional AI calls to a provider you choose, with your own key, and the one-time download of the meaning model (runtime from this site, model file from Hugging Face), which carries no resume text.
 - Recruiter mode stores redacted resume text only. Raw contact details are not kept.
 - Candidate mode stores your own resume on your device so it survives a closed tab.
 - Clear all data is in Settings. The privacy notice is at `#/privacy` in the app.
@@ -64,15 +64,16 @@ Every AI feature is optional. Without a key, the app works on rules and offline.
 **Built**
 - **Skill extraction on import** (candidate builder). The AI fills in a fixed form. The app checks the form and keeps only skills that appear in the resume. Otherwise the rules are used.
 - **Grounded rewrites** (candidate builder). One line at a time. The rewrite is shown only if it adds no number or known skill, and the job match does not fall. The candidate accepts or rejects it.
+- **Citations** (recruiter detail). Every matched skill shows the resume line it was found in. A skill without a line is not shown as matched.
+- **Matching by meaning** (optional switch in Settings, off by default). Uses `bge-small-en-v1.5` in the browser to find skills written in other words, only for skills the keyword check missed. Each such match is labelled "by meaning" and cites its line. The model loads on first use. If it cannot load, keyword matching is used and the user is told.
 - **Local guardrail counts** in Settings. Never sent anywhere.
-- **Citation module**: each reason keeps the resume line that supports it, and reasons without one are dropped. Not yet shown in the recruiter ranking.
-- **Matching module**: semantic comparison and precision@5, tested with stand-in vectors.
 - **Evaluation script and format** (`scripts/eval-extraction.mjs`, `eval/README.md`). No hand-labelled resumes yet, so no accuracy figure exists.
 - **Versioned prompts** in `src/core/prompts/`.
 
 **Not built yet**
-- The in-browser embedding model (`bge-small-en-v1.5`, with `all-MiniLM-L6-v2` as the fallback). It has to be downloaded, measured and tested in a browser first.
-- Citations in the recruiter ranking.
+- Accuracy figures for meaning matching and extraction. The similarity threshold (0.85) is a starting value and must be calibrated on the hand-labelled set.
+- Vectors are kept in memory only. Saving them encrypted would need a size check first.
+- Meaning matching runs on the page, so a large batch can be slow. Moving it to a worker is the next step.
 - Skill extraction for recruiter batches.
 - Hand-labelled evaluation set (about 30 resumes, written by a person).
 

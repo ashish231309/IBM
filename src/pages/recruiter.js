@@ -159,6 +159,7 @@ export function recruiterDetail(m, ctx) {
       <section class="card stack">
         <h2>Matched skills</h2>
         <div class="chips">${r.matched.map((x) => chip(x, 'hit')).join('') || '<span class="hint">None found</span>'}</div>
+        ${r.citations?.length ? `<h2>Where each match was found</h2><ul class="reasons">${r.citations.map((c) => `<li><strong>${esc(c.skill)}</strong>${c.byMeaning ? ' <span class="hint">(by meaning)</span>' : ''}: “${esc(c.source.length > 160 ? c.source.slice(0, 157) + '…' : c.source)}”</li>`).join('')}</ul>` : ''}
         <h2>Missing must-haves</h2>
         <div class="chips">${r.missingMust.map((x) => chip(x, 'miss')).join('') || '<span class="hint">None. Every must-have was found.</span>'}</div>
         ${r.missingNice.length ? `<h2>Missing nice-to-haves</h2><div class="chips">${r.missingNice.map((x) => chip(x)).join('')}</div>` : ''}
