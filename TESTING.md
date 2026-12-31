@@ -2,7 +2,22 @@
 
 Work through this before deploying. Each check says what to do and what you should see. Write down anything that differs and send it back with the reporting template at the end.
 
-## 1. Setup (once)
+## 0. Quickest route: the GitHub Pages site
+
+The app is a static site, so you can test it without installing anything:
+
+- Live test site: `https://ashish231309.github.io/IBM/`
+- It is rebuilt on each push to the branch `arena/2cfef88f-ibm`. Each build runs the tests before publishing.
+- Check the latest run at `https://github.com/ashish231309/IBM/actions`. A green run means the site is up to date.
+- Everything in sections 2 to 4 works the same on the site. Section 3 (the local mock provider) only works on your own computer, so for AI tests on the site, use a real provider key.
+
+The site is public. Only the app runs there; your resumes stay in your browser. The only outside calls are the ones you make: to your AI provider when you turn AI on, and to Hugging Face and this site for the one-time meaning-model download.
+
+If the site shows a 404, the Pages setting is not on yet. Turn it on as described below.
+
+Turning Pages on (repository owner, once): Settings → Pages → Build and deployment → Source: **GitHub Actions**.
+
+## 1. Setup (once), for local testing
 
 You need Node.js 20.19 or newer. The project was tested on Node 22.
 
