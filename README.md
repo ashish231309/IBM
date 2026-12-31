@@ -72,7 +72,8 @@ Every AI feature is optional. Without a key, the app works on rules and offline.
 
 **Not built yet**
 - Accuracy figures for meaning matching and extraction. The similarity threshold (0.85) is a starting value and must be calibrated on the hand-labelled set.
-- Vectors are kept in memory only. Saving them encrypted would need a size check first.
+- Vectors are kept in memory only, by decision. Saving a large batch's vectors would exceed browser storage limits, and they are cheap to recompute. They are cleared on reload.
+- The MiniLM fallback model is deliberately not built yet. It waits for the test of bge-small-en-v1.5 on a real machine.
 - Meaning matching runs on the page, so a large batch can be slow. Moving it to a worker is the next step.
 - Skill extraction for recruiter batches.
 - Hand-labelled evaluation set (about 30 resumes, written by a person).
