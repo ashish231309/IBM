@@ -64,7 +64,7 @@ export function recruiterHome(m, ctx) {
     <div class="row between"><h2 id="cu-h">Customise scoring</h2><button class="btn small" data-action="toggleCustomise">Close</button></div>
     <p class="hint">Weights are relative. Each component is 0 to 100, and the fit score is their weighted average.</p>
     <div class="weights">${[['skill', 'Skills'], ['keyword', 'Wording'], ['experience', 'Experience'], ['education', 'Education']].map(([k, l]) => `
-      <label>${l}: <output>${s.settings.weights[k]}</output><input type="range" min="0" max="100" value="${s.settings.weights[k]}" data-change="weight" data-key="${k}"></label>`).join('')}</div>
+      <label>${l}: <output>${s.settings.weights[k]}</output><input type="range" min="0" max="100" value="${s.settings.weights[k]}" data-input="weight" data-change="weight" data-key="${k}"></label>`).join('')}</div>
     <label class="check"><input type="checkbox" data-change="hardFilter" ${s.settings.hardFilter ? 'checked' : ''}> Hard filter: move resumes that miss a must-have to the bottom</label>
     <div><button class="btn small" data-action="resetWeights">Reset to defaults</button></div>
   </section>` : '';
@@ -380,6 +380,11 @@ register({
   // The number beside the slider follows the thumb while it moves. The ranking itself
   // refreshes when the slider is released (the change handler below), so the page does not
   // rebuild under the thumb during a drag.
+  // Weight sliders: the number follows the thumb; the weight is saved and the ranking refreshes on release.
+  'input:weight': (el) => {
+    const out = el.closest('label')?.querySelector('output');
+    if (out) out.textContent = el.value;
+  },
   'input:minScore': (el) => {
     ui.minScore = Number(el.value);
     const out = el.closest('label')?.querySelector('output');
