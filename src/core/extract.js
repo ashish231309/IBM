@@ -35,6 +35,16 @@ export function redact(raw) {
   return normalize(t);
 }
 
+// Contact details, read once when a resume is added. They are shown and exported; scoring never uses them.
+export function contactDetails(raw) {
+  const t = normalize(raw);
+  const email = (t.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/) || [])[0] || '';
+  const phones = [...new Set((t.match(/\+?\d[\d\s().-]{8,}\d/g) || [])
+    .map((m) => m.trim()).filter((m) => m.replace(/\D/g, '').length >= 10))];
+  const links = [...new Set(t.match(/\b(?:https?:\/\/|www\.)\S+|\b\S*(?:linkedin|github)\.com\S*/gi) || [])];
+  return { name: guessName(t), email, phones, links };
+}
+
 // Name guess is only used to remove the name from the scored text. It is never displayed in recruiter mode.
 export function guessName(raw) {
   const lines = normalize(raw).split('\n').map((l) => l.trim()).filter(Boolean);

@@ -4,7 +4,7 @@ import { render } from '../app.js';
 import { register, ui } from '../registry.js';
 import { esc, scoreBadge, scoreClass, candidateLabel, toast, download, csvCell, confirmDialog } from '../ui/dom.js';
 import { analyzeJD, effectiveSkills } from '../core/jd.js';
-import { extractResume, findSkills, findDegrees } from '../core/extract.js';
+import { extractResume, findSkills, findDegrees, contactDetails } from '../core/extract.js';
 import { scoreBatch, DEFAULT_WEIGHTS } from '../core/match.js';
 import { biasCheck } from '../core/fairness.js';
 import { interviewQuestions } from '../core/advice.js';
@@ -13,9 +13,18 @@ import { fileToText, MAX_BYTES } from '../ingest.js';
 const activeJob = (s) => s.jobs.find((j) => j.id === s.activeJobId) || null;
 const chip = (t, cls = '') => `<span class="chip ${cls}">${esc(t)}</span>`;
 
-function labelsFor(s) {
+// Blind labels (Candidate A, B, ...). Used as the row key in exports.
+function blindLabelsFor(s) {
   const map = new Map();
   s.candidates.forEach((c, i) => map.set(c.id, candidateLabel(i)));
+  return map;
+}
+
+// What a recruiter sees: the name when blind mode is off, otherwise the blind label.
+function labelsFor(s) {
+  const blind = blindLabelsFor(s);
+  const map = new Map();
+  for (const c of s.candidates) map.set(c.id, s.settings.blindMode ? blind.get(c.id) : (c.name || blind.get(c.id)));
   return map;
 }
 
@@ -71,10 +80,11 @@ export function recruiterHome(m, ctx) {
 
   const rows = shown.map((r) => {
     const c = byId.get(r.id);
-    const label = labels.get(r.id);
+    const label = blindLabelsFor(s).get(r.id);
+    const shown = labels.get(r.id);
     return `<tr>
       <td><input type="checkbox" data-action="toggleSelect" data-id="${r.id}" ${ui.selected.has(r.id) ? 'checked' : ''} aria-label="Select ${esc(label)} for comparison"></td>
-      <td><strong>${esc(label)}</strong>${blind ? '' : `<br><small>${esc(c.filename)}</small>`}</td>
+      <td>${blind ? `<strong>${esc(label)}</strong>` : `<strong>${esc(shown)}</strong><br><small>${esc(label)} · ${esc(c.filename)}</small>`}</td>
       <td>${scoreBadge(r.score)}${r.filtered ? '<br><small>Filtered: missing a must-have</small>' : ''}</td>
       <td>${r.mustTotal ? `${r.mustMet} of ${r.mustTotal}` : '–'}</td>
       <td>${r.matched.slice(0, 3).map((x) => chip(x)).join(' ') || '<span class="hint">None</span>'}</td>
@@ -125,6 +135,7 @@ export function recruiterHome(m, ctx) {
             <button class="btn small" data-action="biasCheck" ${res && res.length ? '' : 'disabled'}>Run bias check</button>
             <a class="btn small" href="#/recruiter/compare" ${ui.selected.size >= 2 ? '' : 'aria-disabled="true" tabindex="-1" style="opacity:.5"'}>Compare selected (${ui.selected.size})</a>
           </div>
+          <p class="hint export-note">Exports always include names, email addresses and phone numbers, whatever blind mode is set to.</p>
           ${body}
         </section>
         ${bias}
@@ -132,6 +143,19 @@ export function recruiterHome(m, ctx) {
       </div>
     </div>
   </div>`;
+}
+
+// Personal details, shown only when blind mode is off. Read at upload time.
+function personalBlock(c) {
+  if (!c.contactSaved) {
+    return '<h3>Personal details</h3><p class="hint">Not saved for this resume, because it was added before this option existed. Remove it and upload it again to see them.</p>';
+  }
+  const row = (k, v) => `<p><strong>${k}:</strong> ${v ? esc(v) : '<span class="hint">Not found in the resume</span>'}</p>`;
+  return `<h3>Personal details</h3>
+        ${row('Name', c.name)}
+        ${row('Email', c.email)}
+        ${row('Phone', (c.phones || []).join(', '))}
+        ${row('Links', (c.links || []).join(', '))}`;
 }
 
 export function recruiterDetail(m, ctx) {
@@ -142,7 +166,8 @@ export function recruiterDetail(m, ctx) {
   const r = res.find((x) => x.id === id);
   const job = activeJob(s);
   if (!c || !r || !job) return `<div class="page narrow"><p class="empty">That resume is not in the ranking. <a href="#/recruiter">Back to the workspace</a>.</p></div>`;
-  const label = labelsFor(s).get(id);
+  const label = blindLabelsFor(s).get(id);
+  const shown = labelsFor(s).get(id);
   const blind = s.settings.blindMode;
   const bars = [['skill', 'Skills'], ['keyword', 'Wording'], ['experience', 'Experience'], ['education', 'Education']].map(([k, l]) => `
     <div class="bar-row"><span>${l}</span><div class="bar" role="img" aria-label="${l} ${r.breakdown[k]} out of 100"><i class="${scoreClass(r.breakdown[k])}" style="width:${r.breakdown[k]}%"></i></div><b>${r.breakdown[k]}</b></div>`).join('');
@@ -151,10 +176,11 @@ export function recruiterDetail(m, ctx) {
     <p><a href="#/recruiter">← Back to the ranking</a></p>
     <div class="detail-grid">
       <section class="card stack">
-        <h1>${esc(label)}</h1>
-        ${blind ? '<p class="hint">Blind mode is on. Name and filename are hidden.</p>' : `<p class="hint">${esc(c.filename)}</p>`}
+        <h1>${esc(shown)}</h1>
+        ${blind ? '<p class="hint">Blind mode is on. Name and filename are hidden on screen.</p>' : `<p class="hint">${esc(label)} · ${esc(c.filename)}</p>`}
         <div class="row gap center-y">${scoreBadge(r.score, true)}<span>Fit score for <strong>${esc(job.analysis?.title || job.title || 'this job')}</strong></span></div>
         ${bars}
+        ${blind ? '' : personalBlock(c)}
       </section>
       <section class="card stack">
         <h2>Matched skills</h2>
@@ -180,7 +206,8 @@ export function recruiterDetail(m, ctx) {
     <section class="card stack full-resume" aria-labelledby="full-h" style="margin-top:16px">
       <div class="row between"><h2 id="full-h">Full resume</h2><span class="tag">Personal details removed</span></div>
       <p class="hint">${blind ? 'Blind mode hides the name and filename above. The text below can still name schools or employers.' : 'Name and contact details were removed when this resume was added. Everything else is shown as it was read.'}</p>
-      <div class="resume-text" tabindex="0" role="region" aria-labelledby="full-h">${esc(c.redacted || '')}</div>
+      <p class="hint">${blind ? 'Blind mode hides the name and filename above. The text below can still name schools or employers.' : 'Names and contact details are shown above. The text below has them removed.'}</p>
+      <div class="resume-text" tabindex="0" role="region" aria-labelledby="full-h" data-lenis-prevent>${esc(c.redacted || '')}</div>
     </section>
   </div>`;
 }
@@ -242,12 +269,19 @@ async function readFiles(files) {
       if (file.size > MAX_BYTES) throw new Error('over 10 MB');
       const text = await fileToText(file);
       const x = extractResume(text);
+      const contact = contactDetails(text);
       if (!x.redacted.trim()) { failed.push(`${file.name} (no readable text)`); continue; }
       added.push({
         id: crypto.randomUUID(),
         filename: file.name,
         sizeKB: Math.max(1, Math.round(file.size / 1024)),
         redacted: x.redacted,
+        // Read once, at upload. Shown on screen and in exports; never used for scoring. Resumes added before this change stay blank.
+        contactSaved: true,
+        name: contact.name,
+        email: contact.email,
+        phones: contact.phones,
+        links: contact.links,
         years: x.years,
         degrees: x.degrees,
         skills: x.skills,
@@ -347,20 +381,18 @@ register({
   exportCsv: () => {
     const s = S.get();
     const res = visible(ui.results || [], labelsFor(s));
-    const labels = labelsFor(s);
     const byId = new Map(s.candidates.map((c) => [c.id, c]));
-    const head = ['Rank', 'Candidate', ...(s.settings.blindMode ? [] : ['File']), 'Fit (0-100)', 'Must-haves met', 'Must-haves total', 'Matched', 'Missing must-haves', 'Filtered'];
+    const head = ['Rank', 'Candidate', 'Name', 'Email', 'Phone', ...(s.settings.blindMode ? [] : ['File']), 'Fit (0-100)', 'Must-haves met', 'Must-haves total', 'Matched', 'Missing must-haves', 'Filtered'];
     const lines = [head.join(',')];
     res.forEach((r, i) => {
       const c = byId.get(r.id);
-      lines.push([i + 1, labels.get(r.id), ...(s.settings.blindMode ? [] : [c.filename]), r.score, r.mustMet, r.mustTotal, r.matched.join('; '), r.missingMust.join('; '), r.filtered ? 'yes' : 'no'].map(csvCell).join(','));
+      lines.push([i + 1, blindLabelsFor(s).get(r.id), c.name || '', c.email || '', (c.phones || []).join('; '), ...(s.settings.blindMode ? [] : [c.filename]), r.score, r.mustMet, r.mustTotal, r.matched.join('; '), r.missingMust.join('; '), r.filtered ? 'yes' : 'no'].map(csvCell).join(','));
     });
     download(lines.join('\n'), 'shortgrain-ranking.csv', 'text/csv');
   },
   exportJson: () => {
     const s = S.get();
     const job = activeJob(s);
-    const labels = labelsFor(s);
     const byId = new Map(s.candidates.map((c) => [c.id, c]));
     const data = {
       job: job?.analysis?.title || job?.title || '',
@@ -369,7 +401,10 @@ register({
       weights: s.settings.weights,
       candidates: visible(ui.results || [], labelsFor(s)).map((r, i) => ({
         rank: i + 1,
-        label: labels.get(r.id),
+        label: blindLabelsFor(s).get(r.id),
+        name: byId.get(r.id).name || '',
+        email: byId.get(r.id).email || '',
+        phones: byId.get(r.id).phones || [],
         ...(s.settings.blindMode ? {} : { file: byId.get(r.id).filename }),
         fit: r.score,
         breakdown: r.breakdown,

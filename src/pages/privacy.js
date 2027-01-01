@@ -9,12 +9,14 @@ export function privacyPage() {
     <p class="lead">Plain language. Short version: your files stay on this device.</p>
     <section class="card stack">
       <h2>1. What we store</h2>
-      <p>Resumes, job descriptions, your settings and any AI key you add. All of it is saved in this browser only. There are no accounts, and nothing is uploaded to a Shortgrain server.</p>
+      <p>Resumes, job descriptions, your settings and any AI key you add. All of it is saved in this browser only. There are no accounts, and nothing is uploaded to a Shortgrain server. In recruiter mode, each resume keeps the name, email address, phone number and links read from it when it is added, so they can be shown and exported. The resume text used for scoring has them removed.</p>
       <p>Two other downloads are optional. If you turn on "Match skills by meaning", your browser fetches a runtime file from this site and one model file from Hugging Face the first time. Those requests carry no resume text. The model then runs in your browser.</p>
     </section>
     <section class="card stack">
       <h2>2. What recruiters see</h2>
-      <p>Before scoring, names, email addresses, phone numbers, links and personal-detail lines such as date of birth or marital status are removed. With blind mode on, filenames are hidden too. Candidates appear only as labels such as Candidate A.</p>
+      <p>Scores are calculated from the resume text with names, email addresses, phone numbers, links and personal-detail lines such as date of birth or marital status removed.</p>
+      <p>With blind mode on (the default), the ranking and candidate page show labels such as Candidate A, and filenames are hidden. With blind mode off, they show the candidate's name, and the candidate page also shows the email address, phone number and links.</p>
+      <p>Exports (CSV and JSON) always include the name, email address and phone number, whatever blind mode is set to.</p>
     </section>
     <section class="card stack">
       <h2>3. Optional AI key</h2>

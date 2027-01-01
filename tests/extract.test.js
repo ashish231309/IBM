@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { extractResume, redact, estimateYears, findDegrees } from '../src/core/extract.js';
+import { extractResume, redact, estimateYears, findDegrees, contactDetails } from '../src/core/extract.js';
 
 const NOW = new Date('2026-12-27T00:00:00Z');
 
@@ -43,4 +43,20 @@ test('inline Skills line is captured as the skills section', () => {
   const x = extractResume('Name Here\nSkills: Excel, Python\nEducation\nMBA 2019', { now: NOW });
   assert.equal(x.sections.skills, 'Excel, Python');
   assert.ok(x.skills.includes('Python'));
+});
+
+test('contactDetails reads name, email, phone and links from the original text', () => {
+  const raw = 'Asha Verma\nasha@example.com | +91 90000 11111\nlinkedin.com/in/asha-verma\nSkills: Excel';
+  const d = contactDetails(raw);
+  assert.equal(d.name, 'Asha Verma');
+  assert.equal(d.email, 'asha@example.com');
+  assert.deepEqual(d.phones, ['+91 90000 11111']);
+  assert.equal(d.links.length, 1);
+});
+
+test('contactDetails returns empty values when nothing is present', () => {
+  const d = contactDetails('Skills: Excel, Python');
+  assert.equal(d.email, '');
+  assert.deepEqual(d.phones, []);
+  assert.deepEqual(d.links, []);
 });
