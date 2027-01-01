@@ -381,3 +381,7 @@ input:focus, textarea:focus, select:focus { box-shadow: 0 0 0 4px rgba(212, 255,
     transition-duration: 0.01ms !important; scroll-behavior: auto !important;
   }
 }
+
+/* Full resume on the candidate page: keeps the line breaks of the text as it was read. */
+.resume-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; max-height: 70vh; overflow-y: auto; background: var(--paper-2); color: var(--ink); border: 2px solid var(--ink); border-radius: var(--radius); padding: 16px 18px; }
+.resume-text:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }

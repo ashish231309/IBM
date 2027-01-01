@@ -177,6 +177,11 @@ export function recruiterDetail(m, ctx) {
       <button class="btn" data-action="addCompare" data-id="${id}">Add to compare</button>
       <a class="btn primary" href="#/recruiter/compare">Open comparison</a>
     </div>
+    <section class="card stack full-resume" aria-labelledby="full-h" style="margin-top:16px">
+      <div class="row between"><h2 id="full-h">Full resume</h2><span class="tag">Personal details removed</span></div>
+      <p class="hint">${blind ? 'Blind mode hides the name and filename above. The text below can still name schools or employers.' : 'Name and contact details were removed when this resume was added. Everything else is shown as it was read.'}</p>
+      <div class="resume-text" tabindex="0" role="region" aria-labelledby="full-h">${esc(c.redacted || '')}</div>
+    </section>
   </div>`;
 }
 
