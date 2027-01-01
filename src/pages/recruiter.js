@@ -4,8 +4,7 @@ import { render } from '../app.js';
 import { register, ui } from '../registry.js';
 import { esc, scoreBadge, scoreClass, candidateLabel, toast, download, csvCell, confirmDialog } from '../ui/dom.js';
 import { analyzeJD, effectiveSkills } from '../core/jd.js';
-import { extractResume, findSkills, findDegrees, contactDetails, guessName } from '../core/extract.js';
-import { normalize } from '../core/text.js';
+import { extractResume, findSkills, findDegrees } from '../core/extract.js';
 import { scoreBatch, DEFAULT_WEIGHTS } from '../core/match.js';
 import { biasCheck } from '../core/fairness.js';
 import { interviewQuestions } from '../core/advice.js';
@@ -75,7 +74,7 @@ export function recruiterHome(m, ctx) {
     const label = labels.get(r.id);
     return `<tr>
       <td><input type="checkbox" data-action="toggleSelect" data-id="${r.id}" ${ui.selected.has(r.id) ? 'checked' : ''} aria-label="Select ${esc(label)} for comparison"></td>
-      <td>${blind ? `<strong>${esc(label)}</strong>` : `<strong>${esc(c.original ? guessName(c.original) || label : label)}</strong><br><small>${esc(label)} · ${esc(c.filename)}</small>`}</td>
+      <td><strong>${esc(label)}</strong>${blind ? '' : `<br><small>${esc(c.filename)}</small>`}</td>
       <td>${scoreBadge(r.score)}${r.filtered ? '<br><small>Filtered: missing a must-have</small>' : ''}</td>
       <td>${r.mustTotal ? `${r.mustMet} of ${r.mustTotal}` : '–'}</td>
       <td>${r.matched.slice(0, 3).map((x) => chip(x)).join(' ') || '<span class="hint">None</span>'}</td>
@@ -135,20 +134,6 @@ export function recruiterHome(m, ctx) {
   </div>`;
 }
 
-// Personal details, shown only when blind mode is off. Read from the original text.
-function personalBlock(c) {
-  if (!c.original) {
-    return '<h3>Personal details</h3><p class="hint">Not saved for this resume, because it was added before this option existed. Remove it and upload it again to see them.</p>';
-  }
-  const d = contactDetails(c.original);
-  const row = (k, v) => `<p><strong>${k}:</strong> ${v ? esc(v) : '<span class="hint">Not found in the resume</span>'}</p>`;
-  return `<h3>Personal details</h3>
-        ${row('Name', d.name)}
-        ${row('Email', d.email)}
-        ${row('Phone', d.phones.join(', '))}
-        ${row('Links', d.links.join(', '))}`;
-}
-
 export function recruiterDetail(m, ctx) {
   const s = ctx.S;
   const res = ctx.rankings() || [];
@@ -166,11 +151,10 @@ export function recruiterDetail(m, ctx) {
     <p><a href="#/recruiter">← Back to the ranking</a></p>
     <div class="detail-grid">
       <section class="card stack">
-        <h1>${esc(blind ? label : (c.original ? guessName(c.original) || label : label))}</h1>
-        ${blind ? '<p class="hint">Blind mode is on. Name and filename are hidden.</p>' : `<p class="hint">${esc(label)} · ${esc(c.filename)}</p>`}
+        <h1>${esc(label)}</h1>
+        ${blind ? '<p class="hint">Blind mode is on. Name and filename are hidden.</p>' : `<p class="hint">${esc(c.filename)}</p>`}
         <div class="row gap center-y">${scoreBadge(r.score, true)}<span>Fit score for <strong>${esc(job.analysis?.title || job.title || 'this job')}</strong></span></div>
         ${bars}
-        ${blind ? '' : personalBlock(c)}
       </section>
       <section class="card stack">
         <h2>Matched skills</h2>
@@ -194,14 +178,9 @@ export function recruiterDetail(m, ctx) {
       <a class="btn primary" href="#/recruiter/compare">Open comparison</a>
     </div>
     <section class="card stack full-resume" aria-labelledby="full-h" style="margin-top:16px">
-      <div class="row between"><h2 id="full-h">Full resume</h2><span class="tag">${blind ? 'Personal details removed' : 'Original text'}</span></div>
-      ${blind
-        ? `<p class="hint">Blind mode hides the name and filename above. The text below can still name schools or employers.</p>
-      <div class="resume-text" tabindex="0" role="region" aria-labelledby="full-h">${esc(c.redacted || '')}</div>`
-        : c.original
-          ? `<p class="hint">The resume as it was read, with personal details included.</p>
-      <div class="resume-text" tabindex="0" role="region" aria-labelledby="full-h">${esc(c.original)}</div>`
-          : '<p class="hint">The original text was not saved for this resume, because it was added before this option existed. Remove it and upload it again to see the full resume.</p>'}
+      <div class="row between"><h2 id="full-h">Full resume</h2><span class="tag">Personal details removed</span></div>
+      <p class="hint">${blind ? 'Blind mode hides the name and filename above. The text below can still name schools or employers.' : 'Name and contact details were removed when this resume was added. Everything else is shown as it was read.'}</p>
+      <div class="resume-text" tabindex="0" role="region" aria-labelledby="full-h">${esc(c.redacted || '')}</div>
     </section>
   </div>`;
 }
@@ -269,8 +248,6 @@ async function readFiles(files) {
         filename: file.name,
         sizeKB: Math.max(1, Math.round(file.size / 1024)),
         redacted: x.redacted,
-        // The original text, kept so blind mode can be turned off. Scoring still uses the redacted text only.
-        original: normalize(text),
         years: x.years,
         degrees: x.degrees,
         skills: x.skills,

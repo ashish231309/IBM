@@ -45,7 +45,7 @@ Heavy libraries (PDF reading, DOCX reading, PDF and DOCX writing) load only when
 ## Privacy
 
 - No server receives your files. The app makes no network requests except the optional AI calls to a provider you choose, with your own key, and the one-time download of the meaning model (runtime from this site, model file from Hugging Face), which carries no resume text.
-- Recruiter mode keeps two copies of each resume: the redacted text, used for scoring, and the original text, so the candidate page can show personal details when blind mode is off. Both are stored only in the browser, and encrypted when the passphrase lock is on.
+- Recruiter mode stores redacted resume text only. Raw contact details are not kept.
 - Candidate mode stores your own resume on your device so it survives a closed tab.
 - Clear all data is in Settings. The privacy notice is at `#/privacy` in the app.
 

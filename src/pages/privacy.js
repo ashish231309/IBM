@@ -9,13 +9,12 @@ export function privacyPage() {
     <p class="lead">Plain language. Short version: your files stay on this device.</p>
     <section class="card stack">
       <h2>1. What we store</h2>
-      <p>Resumes, job descriptions, your settings and any AI key you add. All of it is saved in this browser only. There are no accounts, and nothing is uploaded to a Shortgrain server. For each resume in recruiter mode, the original text is kept, including names and contact details, so that blind mode can be turned off. Scores use the redacted text only.</p>
+      <p>Resumes, job descriptions, your settings and any AI key you add. All of it is saved in this browser only. There are no accounts, and nothing is uploaded to a Shortgrain server.</p>
       <p>Two other downloads are optional. If you turn on "Match skills by meaning", your browser fetches a runtime file from this site and one model file from Hugging Face the first time. Those requests carry no resume text. The model then runs in your browser.</p>
     </section>
     <section class="card stack">
       <h2>2. What recruiters see</h2>
-      <p>With blind mode on (the default), candidates appear only as labels such as Candidate A. Names, filenames and contact details are hidden. Scores are calculated from the redacted text, where names, email addresses, phone numbers, links and personal-detail lines such as date of birth or marital status are removed.</p>
-      <p>With blind mode off, the candidate page shows the name, email address, phone number and links, and the full original resume, including any personal-detail lines.</p>
+      <p>Before scoring, names, email addresses, phone numbers, links and personal-detail lines such as date of birth or marital status are removed. With blind mode on, filenames are hidden too. Candidates appear only as labels such as Candidate A.</p>
     </section>
     <section class="card stack">
       <h2>3. Optional AI key</h2>
