@@ -8,3 +8,7 @@ coverage/
 # Test data and evaluation outputs live in Google Drive, not in the repo
 testdata/
 evaluation/output/
+# Training data and model outputs stay local (see training/README.md)
+training/data/
+training/out/
+__pycache__/
