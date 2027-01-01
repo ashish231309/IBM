@@ -106,7 +106,7 @@ export function recruiterHome(m, ctx) {
     </div>
     ${customise}
     <div class="grid-main">
-      <div class="stack">${jobCard}${uploadCard}</div>
+      <div class="stack">${uploadCard}${jobCard}</div>
       <div class="stack">
         <div class="kpis">
           <div class="kpi card"><span>Average fit</span><strong>${avg ?? '–'}</strong><small>out of 100</small></div>
@@ -115,7 +115,7 @@ export function recruiterHome(m, ctx) {
         </div>
         <section class="card stack" aria-label="Ranking">
           <div class="toolbar">
-            <label>Minimum score <output>${ui.minScore}</output><input type="range" min="0" max="100" value="${ui.minScore}" data-change="minScore"></label>
+            <label>Minimum score <output>${ui.minScore}</output><input type="range" min="0" max="100" value="${ui.minScore}" data-input="minScore" data-change="minScore"></label>
             <label class="check"><input type="checkbox" data-change="mustOnly" ${ui.mustOnly ? 'checked' : ''}> Must-haves met only</label>
             <label>Find a skill<input type="search" value="${esc(ui.query)}" data-change="query" placeholder="e.g. Excel"></label>
           </div>
@@ -376,6 +376,14 @@ register({
       })),
     };
     download(JSON.stringify(data, null, 2), 'shortgrain-ranking.json', 'application/json');
+  },
+  // The number beside the slider follows the thumb while it moves. The ranking itself
+  // refreshes when the slider is released (the change handler below), so the page does not
+  // rebuild under the thumb during a drag.
+  'input:minScore': (el) => {
+    ui.minScore = Number(el.value);
+    const out = el.closest('label')?.querySelector('output');
+    if (out) out.textContent = String(ui.minScore);
   },
 }, {
   blind: (el) => { S.update((s) => { s.settings.blindMode = el.checked; }); },
